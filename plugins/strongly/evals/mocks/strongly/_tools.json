@@ -3,8 +3,8 @@
     {
       "name": "search_tools",
       "title": "Search tools",
-      "description": "Find the platform tools that do something, by describing it (\"deploy an app\", \"read a workflow run's logs\", \"fine-tune a model\"). Answers each tool's name, a one-line summary and callWith: the dispatcher to call it with (call_read_tool for a tool that only reads, call_tool for one that changes something). Read a tool's arguments with describe_tool before calling it. The listed tools are the common ones: search for anything else.",
-      "inputSchema": { "type": "object", "properties": { "query": { "type": "string", "description": "What you want to do" } }, "required": ["query"], "additionalProperties": false },
+      "description": "Find the platform tools that do something, by describing it (\"deploy an app\", \"read a workflow run's logs\", \"fine-tune a model\"). Answers the best 20 matches, best first (a tool the words name, such as list_volumes for \"list volumes\", comes first), each with its name, a one-line summary and callWith: the dispatcher to call it with (call_read_tool for a tool that only reads, call_tool for one that changes something); total says how many matched, and nextCursor, passed back as cursor with the same query, reads the next 20. Read a tool's arguments with describe_tool before calling it. The listed tools are the common ones: search for anything else.",
+      "inputSchema": { "type": "object", "properties": { "query": { "type": "string", "description": "What you want to do" }, "cursor": { "type": "string", "description": "nextCursor of the page you have, with the same query: reads the next page" } }, "required": ["query"], "additionalProperties": false },
       "annotations": { "title": "Search tools", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
