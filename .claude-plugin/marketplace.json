@@ -1,0 +1,18 @@
+{
+  "name": "strongly",
+  "owner": {
+    "name": "Strongly.AI",
+    "url": "https://strongly.ai"
+  },
+  "metadata": {
+    "description": "Strongly for Claude: build, deploy and run apps, workflows, agents and models on Strongly."
+  },
+  "plugins": [
+    {
+      "name": "strongly",
+      "source": "./plugins/strongly",
+      "description": "Use Strongly from Claude: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, plus deploying and syncing files from this computer.",
+      "category": "development"
+    }
+  ]
+}

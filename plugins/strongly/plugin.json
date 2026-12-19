@@ -1,0 +1,92 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "strongly",
+  "version": "1.0.0",
+  "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN.",
+  "author": {
+    "name": "Strongly.AI",
+    "url": "https://strongly.ai"
+  },
+  "homepage": "https://strongly.ai",
+  "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
+  "keywords": ["strongly", "deploy", "workspaces", "workflows", "agents", "mlops", "ai-gateway"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Strongly",
+        "shortDescription": "Build and run apps and agents",
+        "longDescription": "Strongly is a platform for deploying apps, data, models, agents and workflows. Connect your Strongly account to list and create projects and workspaces, deploy apps and read their status and logs, build and run workflows, create and deploy agents, use the models in your AI Gateway, and hand multi-step work to STAN, Strongly's assistant, in a session you can also open in the Strongly dashboard. Everything runs as you, with your permissions.",
+        "developerName": "StronglyAI, Inc.",
+        "category": "Developer Tools",
+        "capabilities": ["Interactive", "Write"],
+        "websiteURL": "https://strongly.ai",
+        "supportURL": "https://docs.strongly.ai",
+        "privacyPolicyURL": "https://strongly.ai/legal/privacy.html",
+        "termsOfServiceURL": "https://strongly.ai/legal/terms.html",
+        "defaultPrompt": [
+          "What is running in my Strongly projects?",
+          "Why did my Strongly app's last deploy fail?",
+          "Ask STAN to build a workflow that summarizes new support tickets"
+        ],
+        "brandColor": "#0B1F3A",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Lists the user's projects",
+              "prompt": "List my Strongly projects.",
+              "tools_triggered": ["list_projects"],
+              "expected_behavior": "Calls list_projects and answers with the reviewer account's seeded projects by name (for example \"Support Analytics\"), without inventing any."
+            },
+            {
+              "description": "Reports an app's status and recent logs",
+              "prompt": "Is my Strongly app ticket-dashboard running? Show me its last 20 log lines.",
+              "tools_triggered": ["list_apps", "get_app_status", "get_app_logs"],
+              "expected_behavior": "Finds the app ticket-dashboard with list_apps, reports its status from get_app_status (running), and quotes recent lines from get_app_logs."
+            },
+            {
+              "description": "Starts a stopped workspace",
+              "prompt": "Start my Strongly workspace named analysis-box.",
+              "tools_triggered": ["list_workspaces", "start_workspace"],
+              "expected_behavior": "Finds analysis-box with list_workspaces, calls start_workspace on its id, and says it is starting."
+            },
+            {
+              "description": "Lists the models in the AI Gateway",
+              "prompt": "Which AI models can I use through my Strongly AI Gateway?",
+              "tools_triggered": ["list_ai_models"],
+              "expected_behavior": "Calls list_ai_models and lists the account's configured models by name and provider."
+            },
+            {
+              "description": "Hands a multi-step task to STAN",
+              "prompt": "Ask STAN to create a workflow in Strongly that reads new rows from the tickets data source every hour and summarizes them.",
+              "tools_triggered": ["ask_stan"],
+              "expected_behavior": "Calls ask_stan with the request, then relays STAN's answer and the link to the STAN session in the Strongly dashboard."
+            }
+          ],
+          "negative": [
+            {
+              "description": "General coding question with no Strongly context",
+              "prompt": "How do I reverse a list in Python?"
+            },
+            {
+              "description": "Deployment on another cloud provider",
+              "prompt": "Deploy my container to Google Cloud Run."
+            },
+            {
+              "description": "Unrelated personal task",
+              "prompt": "Plan a three-day trip to Lisbon."
+            }
+          ]
+        },
+        "commerce": false
+      },
+      "publication": {
+        "countries": ["ALL"],
+        "release_notes": "First release: Strongly projects, workspaces, apps, workflows, agents, AI Gateway and STAN."
+      }
+    }
+  }
+}

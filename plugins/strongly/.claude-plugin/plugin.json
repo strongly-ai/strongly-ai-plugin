@@ -1,0 +1,19 @@
+{
+  "name": "strongly",
+  "version": "1.0.0",
+  "description": "Use Strongly from Claude: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, plus deploying and syncing files from this computer.",
+  "author": {
+    "name": "Strongly.AI",
+    "url": "https://strongly.ai"
+  },
+  "homepage": "https://strongly.ai",
+  "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
+  "keywords": ["strongly", "deploy", "workspaces", "workflows", "agents", "mlops", "ai-gateway"],
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://docs.strongly.ai",
+  "privacyPolicyUrl": "https://strongly.ai/legal/privacy.html",
+  "termsOfServiceUrl": "https://strongly.ai/legal/terms.html",
+  "network": {
+    "hosts": ["cloud.strongly.ai"]
+  }
+}

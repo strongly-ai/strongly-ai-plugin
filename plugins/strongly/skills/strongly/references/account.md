@@ -1,0 +1,282 @@
+# Account
+
+Your **account** is your identity on the platform (profile, roles), the
+**organization** you belong to (its members, pending invitations, and shared
+credit balance), your **notifications** plus mobile push registration, and your
+**Inbox** (the messages agents such as STAN send you).
+Everything here is reachable through the same `/api/v1` REST API as the rest of
+the platform.
+
+Read this when the task is: reading or updating the signed-in user's own
+profile, deleting your own account, seeing who is in your organization, inviting
+or removing teammates, checking the organization's credit balance and credit
+transactions, working with your notifications and registering a mobile push
+device, or reading and managing your Inbox messages.
+
+**Auth** follows the two-context rule in `SKILL.md`: outside Strongly you send
+`X-API-Key` to `$HOST/api/v1`; inside Strongly the platform injects the bearer
+and you set no auth header. Below, `$BASE` is whichever applies, and `auth` is
+the header array for the outside-Strongly case:
+
+```bash
+BASE="$HOST/api/v1"; auth=(-H "X-API-Key: $STRONGLY_API_KEY")
+# Inside Strongly (a workspace, app or job): BASE="$STRONGLY_API_URL/api/v1"; auth=()   # signed in as you, no key
+```
+
+Most of this is self-serve on your own record. Actions that manage other users,
+or that change the organization and its members, need a higher scope and an
+admin or org-owner role; those are called out below and never assumed.
+
+---
+
+## 1. Your account (current user)
+
+The self-serve endpoints act only on the authenticated caller. `GET /users`
+and `GET /users/:id` answer each user as exactly `_id`, `username`, `email` and
+`role` (`admin`, `developer`, `app`, or `null`); `_id` is what `/users/:id` takes.
+An app user (`role` `app`) holds no API keys: they use the platform only through
+their app, and a user changed to `app` loses every key they held. An app user
+sees only themselves in `GET /users`.
+`GET /me` answers you: your `_id`,
+`username`, `email` and `role`, your `organization` (`_id`, `role`,
+`isSolo`: that is the org id used in sections 2 and 3), the
+`apiKey` the call used (its `_id`, `name`, `keyPrefix`, `scopes`, `expiresAt`) and
+`homeAppId` (an app user's Home App, else `null`). An app user's own credential
+reaches only `GET /me`, `GET /me/app-cards`, `DELETE /me/app-sign-ins/:id` and
+`DELETE /me`; everything else answers `403` `app-user-restricted`.
+
+Your own API keys and app sign-ins need `credentials:read` (list) or
+`credentials:write` (create, rotate, revoke, delete, sign out). No bundle but
+`developer` includes them (`read-only` does not), so a key made for one job
+cannot list or change your other keys unless you name these scopes on it.
+
+| Method | Path | Purpose | Scope |
+|---|---|---|---|
+| GET | `/me` | You: `_id`, `username`, `email`, `role`, `homeAppId`, `organization`, `apiKey` | (any key) |
+| GET | `/me/app-cards` | The apps you may open, as cards, your Home App first: `_id`, `name`, `displayName`, `thumbnail` (icon data URL), `available` (opens now); nothing else of an app (`limit`, `cursor`) | (any key) |
+| PATCH | `/me` | Update your own profile (`name`) | `users:write` |
+| DELETE | `/me` | Delete your own account: revokes your API keys and login tokens, schedules data erasure; the account is archived with its memberships | `users:write` |
+| POST | `/me/api-keys` | Create one of your API keys (`name`, `scopes`, `expiresInDays?`); the secret is shown once | `credentials:write` |
+| GET | `/me/api-keys` | Your API keys, never their secrets (`status`: `active`, `revoked`, `expired`) | `credentials:read` |
+| POST | `/me/api-keys/:id/revoke` | Revoke one: it stops working at once and stays listed as `revoked`; 409 if already revoked | `credentials:write` |
+| DELETE | `/me/api-keys/:id` | Delete one that no longer works (revoked or expired); 409 for a key that still works (revoke it first) | `credentials:write` |
+| POST | `/me/api-keys/:id/rotate` | Rotate one: a new key with the same name, scopes and expiry; the old one is revoked | `credentials:write` |
+| GET | `/me/app-sign-ins` | The apps signed in as you: each install of the Strongly iPhone app and of a connected app (`_id` = the install, `clientId`, `appId`, `appName`, `deviceName`, `platform`, `signedInAt`, `lastUsedAt`, `expiresAt`); each install has its own credential, so signing in on one never signs out another; browsers are not listed (`limit`, `cursor`) | `credentials:read` |
+| DELETE | `/me/app-sign-ins/:id` | Sign one install out: its key and sessions stop working at once, nothing else; 404 for an install with nothing signed in | `credentials:write` |
+| GET | `/users` | List users visible within your organization, each `_id`, `username`, `email`, `role` (`q`, `active`, `limit`, `cursor`, `sort`); an archived user is never listed, and `GET /users/:id` answers `404` for one | `users:read` |
+| GET | `/users/:id` | Another user in your organization: `_id`, `username`, `email`, `role` (visibility-filtered) | `users:read` |
+
+```bash
+# Capture your org id for later sections
+ORG_ID=$(curl -s "${auth[@]}" "$BASE/me" | jq -r '.data.organization._id')
+
+# Update your display name
+curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"name":"Ada Lovelace"}' "$BASE/me" | jq '.data'
+```
+
+`DELETE /me` is irreversible and locks you out immediately; it only ever
+targets the caller (there is no id or body), so it can never delete anyone else.
+
+---
+
+## 2. Organization, members, and invitations
+
+Reading the organization and its members is self-serve for members
+(`organizations:read`). Changing the organization, removing members, changing a
+member's role, and inviting or cancelling invitations all require
+`organizations:write` and are restricted to an org owner or admin.
+
+Every account belongs to exactly one organization, so nobody is added to one by
+id: a person joins an organization only by invitation, sent to an email address
+with no account yet, and signs up into it from the invitation.
+
+Show an organization to a person by its `label`, `<owner> (<organization id>)`
+(for example `Zack Hudson (org-zack-hudson-7ohe2kqcw)`), the format every
+Strongly list uses. Names need not be unique. A person's own organization is
+`<name>'s Organization`, from their account's name; a user's name and an
+organization's name are never empty or an email address (`400`). An
+organization is archived only when it holds nothing (`422 resource-in-use`
+otherwise): transfer or delete its resources first. An archived organization is never
+listed (`status` takes `active` or `suspended`) and `GET`/`PATCH /organizations/:id`
+answer `404` for it, so the API never brings one back.
+
+| Method | Path | Purpose | Scope |
+|---|---|---|---|
+| GET | `/organizations` | List organizations you belong to (`status`, `limit`, `cursor`) | `organizations:read` |
+| GET | `/organizations/:id` | Get one organization | `organizations:read` |
+| PATCH | `/organizations/:id` | Update the organization (owner/admin) | `organizations:write` |
+| GET | `/organizations/:id/members` | List members, enriched with names and emails | `organizations:read` |
+| PATCH | `/organizations/:organizationId/members/:id` | Change a member's `role` (owner/admin) | `organizations:write` |
+| DELETE | `/organizations/:organizationId/members/:id` | Remove a member (owner/admin) | `organizations:write` |
+| POST | `/organizations/:id/invitations` | Invite by `email` + `role` (owner/admin) | `organizations:write` |
+| GET | `/organizations/:id/invitations` | List pending invitations | `organizations:read` |
+| DELETE | `/organizations/:organizationId/invitations/:id` | Cancel a pending invitation (owner/admin) | `organizations:write` |
+
+```bash
+# Who is in my org
+curl -s "${auth[@]}" "$BASE/organizations/$ORG_ID/members" | jq '.data'
+
+# Invite a teammate (owner/admin)
+curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"email":"teammate@example.com","role":"member"}' \
+  "$BASE/organizations/$ORG_ID/invitations" | jq '.data'
+```
+
+Member ids and invitation ids come from the `members` and `invitations` list
+responses; pass them as the last `:id`.
+
+---
+
+## 3. Credits and transactions
+
+Credits exist only when billing is enabled (otherwise `409 billing-disabled`).
+They are held at the organization level and read by the organization's owner
+(`organizations:read`). Amounts are whole credits
+(their dollar price is the platform's plan catalog: a purchase answers its
+`chargeCents`), and every amount field's name ends in `Credits`.
+
+| Method | Path | Purpose | Scope |
+|---|---|---|---|
+| GET | `/organizations/:id/credits` | `balanceCredits` = `planCreditsBalance` + `grantCreditsBalance` + `additionalCreditsBalance`; `planMonths` (this month's plan credits: `issuedCredits`, `usedCredits`, `remainingCredits`, `expiresAt`), `nextPlanMonth` (`amountCredits`), `grantPeriods`, `overdraftCredits` (what is owed), `lifetimeAddedCredits`, `lifetimeUsedCredits`, `autoPurchase`; on Strongly Cloud `allowance` (`allowanceCredits`, `usedCredits`, `remainingCredits`, `renewsAt`, `lots`) | `organizations:read` |
+| POST | `/organizations/:id/credit-purchases` | Buy additional credits: `{ "credits": <a whole number, at least the minimum purchase> }`; returns `amountCredits`, `chargeCents` (what Stripe charges, US cents: 1,000 credits cost $10.00) and a Stripe Checkout `url` to pay at. Strongly Cloud: `paymentMethod` `checkout` (default) or `saved-card` (charged now; returns `purchaseId`, `amountCredits`, `chargeCents`, `status`, `expiresAt`; send an `Idempotency-Key` header so a retry charges once) | `organizations:write` |
+| GET | `/organizations/:id/credit-purchases` | Strongly Cloud: unexpired purchases (bought or auto-refilled), soonest-expiring first: `purchasedAt`, `expiresAt`, `issuedCredits`, `usedCredits`, `remainingCredits` (`limit`, `cursor`) | `organizations:read` |
+| GET | `/organizations/:id/credit-settings` | Strongly Cloud: `lowBalanceAlert` (`enabled`, `thresholdPercent`, `thresholdCredits`), `autoRefill` (`enabled`, `thresholdPercent`, `thresholdCredits`, `amountCredits`, `maxPerDay`, `refillsToday`, `disabledReason` `payment_failed`), `baseCredits` (the plan's monthly credits) | `organizations:read` |
+| PATCH | `/organizations/:id/credit-settings` | Strongly Cloud: change only the fields given: `lowBalanceAlert {enabled, thresholdPercent 1-100}`, `autoRefill {enabled, thresholdPercent 1-100, amountCredits (a whole number, at least 1000), maxPerDay 1-10}` (owner/admin) | `organizations:write` |
+| GET | `/organizations/:id/transactions` | Credit transaction history (`type`, `q`, `sort` one of `createdAt`, `type`, `description`, `amountCredits`, `balanceAfterCredits`; `limit`, `cursor`); each has `amountCredits`, `balanceBeforeCredits`, `balanceAfterCredits` | `organizations:read` |
+| GET | `/organizations/:id/credit-grants` | The org's credit grants, each with per-month issued/used/expired/remaining | `organizations:read` |
+| GET | `/organizations/:organizationId/credit-grants/:id` | One credit grant | `organizations:read` |
+| GET | `/organizations/:id/credit-resets` | Strongly Cloud: the allowance resets Strongly gave your organization, newest first (`note`, `expiresAt`, `status` one of `available`, `applying`, `applied`, `expired`, `revoked`; once applied `restoredCredits` and `overdraftPaidCredits`); owner and org admins | `organizations:read` |
+| POST | `/organizations/:organizationId/credit-resets/:id/apply` | Owner or org admin: refill this month's allowance to its full amount, once; `overdraftPaidCredits` of `restoredCredits` paid an overdrawn balance first | `organizations:write` |
+
+Credit grants and allowance resets are given by Strongly; your organization reads them and applies a reset.
+
+```bash
+curl -s "${auth[@]}" "$BASE/organizations/$ORG_ID/credits" | jq '.data'
+curl -s "${auth[@]}" "$BASE/organizations/$ORG_ID/transactions?limit=50" | jq '.data'
+```
+
+How credits work (the user guide's "How Credits Work" page says the same):
+
+- Your plan's credits are added at the start of each month and expire at the end of that month. An annual plan adds each month's credits at the start of that month too.
+- On Strongly Cloud every additional credit expires: purchased credits 12 months after their purchase, each purchase on its own, and credit Strongly adds 12 months after it is added. Elsewhere credit added for your organization never expires. All of it is forfeited with the rest of your credits when your subscription ends. You can buy any whole number of credits from the platform's minimum purchase; the purchase answer's `chargeCents` is what it costs.
+- A credit grant adds a set amount of credit every month for a number of months. Each month's grant credit expires at the end of that month; it never rolls over (`grant_credit`, `grant_expiry`). On Strongly Cloud a grant can say otherwise (`creditExpiry` `annual`): each month's credit then expires 12 months after it was added. Started months never change; a `PATCH` applies to the months to come.
+- Plan and grant credit is used first, the soonest-expiring first. Additional credits are used only after it runs out.
+- Usage is always charged in full. If it takes your balance below zero, the next credit that arrives (plan, grant or additional) pays off what you owe first (`overdraft_payoff`, `reference.paidCredits`).
+- When your balance is zero or below, new launches are refused and running workloads are stopped; your data is kept while your subscription lasts. Credit that makes the balance positive lets you launch again; you restart your workloads yourself. A renewal payment that fails stops nothing while it is retried: no new credits are added until it is paid, and your workloads keep running on the credits you hold; if it keeps failing, your subscription ends. When your subscription ends without renewal, your data is kept 30 days and then deleted. Deleting your account or closing your organization deletes its data at once.
+- A move to a higher plan takes effect at once. You pay the difference between the two plans' prices for the time left in your current month (on an annual plan, in your current year), and the difference between the two plans' monthly credits for the time left in your current month is added to the plan credits you have, expiring when they do (`upgrade_credit`). Your renewal date does not change; from it you pay the new plan's full price and get its full credits. A move to a lower plan takes effect at your next renewal. A switch between monthly and annual billing takes effect at your next renewal, with nothing charged before it. A cancel takes effect at the end of the period you have paid for.
+- When your subscription ends, every credit you still have (plan, grant and additional) is forfeited. Usage up to the end is paid from it first (`credit_forfeiture`: `reference.planCredits`, `grantCredits`, `additionalCredits`).
+- No money is refunded: not when you cancel, not when you move to a lower plan, and not for unused plan, grant or additional credits.
+- Usage is charged in credits; a usage charge carries what was charged, not how it was worked out. For what each resource cost, use FinOps.
+
+On Strongly Cloud (the credit-settings and `GET` credit-purchases routes answer `404` elsewhere):
+
+- Purchased credits expire 12 months after their purchase, each purchase on its own; an auto-refill is a purchase. Credit left at expiry is a `credit_purchase_expiry` transaction. They are forfeited with the rest of your credits when your subscription ends.
+- Plan and grant credit is used first, the soonest-expiring first. Purchased credits and credit added by Strongly are used only after it runs out, the soonest-expiring first.
+- The low-balance alert and auto-refill are both off by default. Thresholds are a percent of the plan's monthly credits (20% of a $50 month is $10.00).
+- The alert notifies the owner and admins once per fall to the threshold (in the app always, by email if their email setting is on), again only after the balance is back above it; with it on they are also told 14 days before a purchase, or credit Strongly added, expires.
+- Auto-refill charges the saved card `amountCredits` when the balance falls below its threshold, at most `maxPerDay` a day. A declined card, or one that needs authentication, credits nothing and turns auto-refill off (`disabledReason: payment_failed`; owner and admins notified) until it is turned on again. Refill history: `transactions?type=auto_purchase`.
+- A saved-card purchase the bank wants confirmed answers `authentication-required` (402): use `checkout`. A declined card: `card-declined` (402). No saved card: `no-saved-card` (409).
+- Confirm the amount with the user before buying credits or turning auto-refill on.
+- Only the organization's owner or an admin buys or changes settings; other members get `403`.
+
+---
+
+## 4. Notifications and push device
+
+Notifications belong to the signed-in user; every read and mutation is scoped to
+you, and ownership is checked on the single-notification routes. Registering a
+push device mutates your user record, so it needs a write scope.
+
+| Method | Path | Purpose | Scope |
+|---|---|---|---|
+| GET | `/me/notifications` | List your notifications, newest first (`q` on title and message, `unreadOnly`, `limit`, `cursor`) | `notifications:read` |
+| GET | `/me/notifications/unread-count` | Count of your unread notifications | `notifications:read` |
+| GET | `/me/notifications/stats` | Every notification of yours counted: `{ total, unread, byType[{type, total, unread}] }` (not a page) | `notifications:read` |
+| POST | `/me/notifications/mark-all-read` | Mark all your notifications read; answers `{ count }` | `notifications:write` |
+| PATCH | `/me/notifications/:id` | `{ read }`: mark one of your notifications read or unread; answers the notification | `notifications:write` |
+| DELETE | `/me/notifications/:id` | Delete one of your notifications (`204`) | `notifications:write` |
+| POST | `/me/push-devices` | Register an APNs/device push token (`token`, optional `platform`, default `ios`); answers the device (`201`) | `notifications:write` |
+| DELETE | `/me/push-devices/:id` | Unregister one of your devices by its push token (`204`) | `notifications:write` |
+
+```bash
+# Unread inbox and count
+curl -s "${auth[@]}" "$BASE/me/notifications?unreadOnly=true" | jq '.data'
+curl -s "${auth[@]}" "$BASE/me/notifications/unread-count" | jq '.data.count'
+
+# Mark all read, then clear one
+curl -s -X POST "${auth[@]}" "$BASE/me/notifications/mark-all-read" | jq '.data.count'
+curl -s -X DELETE "${auth[@]}" "$BASE/me/notifications/$NOTIF_ID" | jq '.data'
+
+# Register a mobile push token (from the mobile app after the user grants push)
+curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"token":"<apns-hex-token>","platform":"ios"}' \
+  "$BASE/me/push-devices" | jq '.data'
+```
+
+The platform registers the token for push delivery and keeps it on your user
+record, so re-registering the same token is safe and just refreshes its
+timestamp. A platform where push is not set up answers `503`; a refused
+registration answers `502`.
+
+```bash
+# Unregister a device (the id is its push token)
+curl -s -X DELETE "${auth[@]}" "$BASE/me/push-devices/<apns-hex-token>" -o /dev/null -w '%{http_code}\n'
+```
+
+---
+
+## 5. Agent Inbox
+
+The Agent Inbox (`/inbox` in the UI, opened from the mail icon in the header, left of
+the notifications bell) holds the messages agents send the user while they are away: results,
+reports, alerts. Today STAN is the only sender. It is separate from
+notifications (the bell, `/notifications`), which carry platform events.
+
+Messages belong to the signed-in user: another user's message answers `404
+not-found`, the same as one that does not exist. A message has `_id`, `from`
+(`{ kind: "stan", id, name }`), `kind` (`update`), `priority` (`normal`, `high`,
+`urgent`), `subject` (one line), `body` (Markdown), `chat` (`{ stanSessionId }`,
+the STAN session it came from, when it has one; open it at
+`/home?stanSession=<id>`), `read`, `starred`, `archived` (booleans), `readAt` and
+`archivedAt` (while set), and `createdAt`.
+
+| Method | Path | Purpose | Scope |
+|---|---|---|---|
+| GET | `/me/inbox-messages` | Your messages of a folder, newest first: `folder` (`inbox` = not archived, the default; `starred` = starred, archived or not; `archived`), `unreadOnly`, `q` (subject and body), `limit`, `cursor`. STAN tool `list_inbox_messages` | `inbox:read` |
+| GET | `/me/inbox-messages/unread-count` | `{ count }`: unread messages not archived. STAN tool `get_unread_inbox_count` | `inbox:read` |
+| GET | `/me/inbox-messages/:id` | One message; reading it does not mark it read. STAN tool `get_inbox_message` | `inbox:read` |
+| PATCH | `/me/inbox-messages/:id` | JSON Merge Patch of `read`, `starred`, `archived` (booleans; a field left out stays; `null` or any other field is `400`); answers the message as stored. STAN tool `update_inbox_message` | `inbox:write` |
+| POST | `/me/inbox-messages/mark-all-read` | Mark every unread message read, archived ones too; answers `{ count }`. STAN tool `mark_all_inbox_messages_read` | `inbox:write` |
+
+STAN sends a message with its tool `send_inbox_message` (`subject` one plain
+line, `body` Markdown and complete on its own, optional `priority` `normal`
+(default), `high` or `urgent`). The message is linked to the STAN session it was
+sent from. STAN uses it for a result the user should see while away (what a
+heartbeat watch or a scheduled task found or did), never to answer inside a chat
+the user is in. There is no REST route that sends an inbox message.
+
+```bash
+# Unread messages in the inbox, and the count
+curl -s "${auth[@]}" "$BASE/me/inbox-messages?unreadOnly=true" | jq '.data'
+curl -s "${auth[@]}" "$BASE/me/inbox-messages/unread-count" | jq '.data.count'
+
+# Star one and archive it
+curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
+  -d '{"starred":true,"archived":true}' "$BASE/me/inbox-messages/$MSG_ID" | jq '.data'
+
+# Mark all read
+curl -s -X POST "${auth[@]}" "$BASE/me/inbox-messages/mark-all-read" | jq '.data.count'
+```
+
+---
+
+## Checklist
+- [ ] Auth set per `SKILL.md` (outside Strongly: `X-API-Key`; inside: injected bearer), `$BASE` chosen to match.
+- [ ] Read yourself with `GET /me` first; take `organization._id` from it for the org, credit, and transaction calls.
+- [ ] Self-serve on your own record: `GET`/`PATCH` `/me`, and `DELETE /me` (irreversible, caller-only).
+- [ ] Treat org update, member add/remove/role, and invite/cancel as `organizations:write` and org owner/admin.
+- [ ] Credits, transactions and credit grants are read by the org's owner. Allowance resets are read by the owner and org admins and applied by the owner or an org admin.
+- [ ] Notifications and their single-item routes are scoped to you; ownership is enforced on `:id` read/delete.
+- [ ] Register a push device with `notifications:write`; the token is deduped, so re-registering is safe.
+- [ ] Inbox messages are yours only (`inbox:read`, `inbox:write`); `GET` one does not mark it read, `PATCH` `{ "read": true }` does. STAN sends them with `send_inbox_message`; no REST route sends one.
