@@ -1,7 +1,8 @@
 # Strongly plugin
 
-Use Strongly from Claude and Codex. Strongly is a platform for apps, data,
-models, agents and workflows. Ask your assistant about it in plain language:
+Use Strongly from Claude Code, Codex, GitHub Copilot, Cursor and Antigravity.
+Strongly is a platform for apps, data, models, agents and workflows. Ask your
+assistant about it in plain language:
 
 - **Projects and workspaces:** list projects and workspaces, create them, and
   start, stop or sync them.

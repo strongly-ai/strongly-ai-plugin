@@ -1,6 +1,7 @@
 # Strongly for AI assistants
 
-This repository is the Strongly plugin for Claude Code and for OpenAI Codex. It
+This repository is the Strongly plugin for Claude Code, OpenAI Codex, GitHub
+Copilot (VS Code), Cursor and Google Antigravity, written from one source. It
 also carries the steps for every other AI client.
 
 The plugin connects your assistant to your Strongly install's MCP server, which
@@ -56,6 +57,17 @@ Install **Strongly** from the plugin list, then sign in when Codex asks (or run
 `codex mcp login strongly`). The Codex plugin connects to Strongly Cloud. For a
 company install, and to add the local tools and the skill, run
 `strongly setup codex --server https://strongly.example.com`.
+
+## Cursor, GitHub Copilot and Google Antigravity
+
+The plugin also carries the manifests these agents read (see
+[Every agent from one source](#every-agent-from-one-source)). They connect to
+Strongly Cloud, `https://cloud.strongly.ai`, and sign you in with OAuth the
+first time a tool is used. The plugin is not listed in Cursor's or
+Antigravity's marketplace yet; until it is, and for a company install, use
+`strongly setup cursor`, `strongly setup vscode` or
+`strongly setup antigravity` below. From a clone of this repository,
+Antigravity installs it with `agy plugin install ./plugins/strongly`.
 
 ## Any other client, in one command
 
@@ -116,6 +128,47 @@ Antigravity signs you in with OAuth the first time.
 The user guide has every tool's steps:
 [docs.strongly.ai/docs/ai-tools](https://docs.strongly.ai/docs/ai-tools).
 
+## Every agent from one source
+
+`plugin.source.json` holds every fact the manifests state once: the name, the
+version, the display name, the descriptions, the author, the links, the
+license, the keywords, the icon, the starter prompts, the MCP server
+(`strongly`, remote streamable HTTP at the Strongly address followed by `/mcp`,
+OAuth) and the Strongly address option (`server_url`, default
+`https://cloud.strongly.ai`). Its `claude` and `openai` sections hold what only
+one agent has (Claude's relevance signals and engine; OpenAI's category,
+capabilities, review cases and publication). `scripts/build-manifests.sh`
+writes every agent's files from it; the skills, the agent and the hook in
+`plugins/strongly` are shared as they are.
+
+| Agent | Files written | Format | MCP server |
+| --- | --- | --- | --- |
+| Claude Code | `plugins/strongly/.claude-plugin/plugin.json`, `plugins/strongly/.mcp.json`, `.claude-plugin/marketplace.json` | [Claude Code plugins](https://code.claude.com/docs/en/plugins-reference), [marketplaces](https://code.claude.com/docs/en/plugin-marketplaces) | At the **Strongly address** option; skills, commands, agent and SessionStart hook |
+| OpenAI Codex, GitHub Copilot (VS Code) | `plugins/strongly/plugin.json`, `plugins/strongly/mcp.json`, `.agents/plugins/marketplace.json` (Codex) | [Agent Plugins 1.0](https://agent-plugins.org/specification), with the OpenAI listing under `extensions."com.openai"` ([Codex](https://developers.openai.com/codex/plugins/build), [submission fields](https://developers.openai.com/plugins/deploy/submission)); [VS Code](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference) | Strongly Cloud, OAuth (client ID metadata document); skills |
+| Cursor | `plugins/strongly/.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json` | [Cursor plugins](https://cursor.com/docs/reference/plugins) | Strongly Cloud, from the plugin's `mcp.json` (Cursor loads the Agent Plugins file); skills and agent |
+| Google Antigravity | `plugins/strongly/.antigravity-plugin/plugin.json`, `plugins/strongly/mcp_config.json` | [Antigravity plugins](https://antigravity.google/docs/build-plugins), [schema](https://antigravity.google/schemas/v1/plugin.json) | Strongly Cloud, OAuth (client ID metadata document: the App, CLI and IDE; not Remote Agents); skills and agent |
+
+Every file in the table is generated: never edit one by hand (JSON carries no
+"generated" comment). Change `plugin.source.json`, then:
+
+```bash
+scripts/build-manifests.sh           # writes every file in the table
+scripts/build-manifests.sh --check   # changes nothing; fails when a file differs (CI)
+```
+
+The generator also refuses a source that breaks a limit a format sets (for
+example OpenAI's 30-character `shortDescription` and three starter prompts).
+`description` is one wording for every agent; `shortDescription` and
+`longDescription` exist because the OpenAI listing asks for both.
+
+Only Claude Code has a per-user option, so only Claude Code connects to a
+company's own Strongly from the plugin alone; the other agents' manifests
+cannot take a default-valued address (Cursor's variables are set by a team
+admin, Antigravity's disable the plugin until filled), so they connect to
+Strongly Cloud and `strongly setup <agent> --server <url>` sets up a company
+install. The SessionStart hook is Claude Code's alone: Antigravity reads hooks
+only from a root `hooks.json`, and Cursor's hook events have other names.
+
 ## The skill
 
 The Strongly skill has one source, the
@@ -131,7 +184,8 @@ scripts/sync-skill.sh --update    # moves skill.lock to the skill's main branch 
 ## Tests
 
 CI runs on every push: `claude plugin validate --strict` on the marketplace and
-the plugin, the skill check (`scripts/sync-skill.sh --check`), the SessionStart
+the plugin, the skill check (`scripts/sync-skill.sh --check`), the manifest
+check (`scripts/build-manifests.sh --check`), the SessionStart
 hook's tests (`tests/session-start.test.sh`) and a JSON check.
 
 The eval suite in `plugins/strongly/evals` checks that Claude picks the right
@@ -152,18 +206,26 @@ claude plugin eval plugins/strongly --trust-plugin --no-publish --judge-model cl
 
 ## Layout
 
+Files marked (generated) are written by a script and never edited by hand.
+
 ```
-.claude-plugin/marketplace.json          Claude marketplace "strongly"
-.agents/plugins/marketplace.json         Codex marketplace
+plugin.source.json                       the one source of every manifest
+.claude-plugin/marketplace.json          Claude marketplace "strongly" (generated)
+.agents/plugins/marketplace.json         Codex marketplace (generated)
+.cursor-plugin/marketplace.json          Cursor marketplace (generated)
 skill.lock                               the skill commit the plugin ships
+scripts/build-manifests.sh               writes or checks every manifest from plugin.source.json
 scripts/sync-skill.sh                    writes or checks the bundled skill
 tests/                                   hook tests
 plugins/strongly/
-  .claude-plugin/plugin.json             Claude plugin manifest (Strongly address option)
-  .mcp.json                              Claude: strongly (remote, at the Strongly address)
-  hooks/                                 SessionStart: checks the address and the CLI
-  plugin.json                            Agent Plugins / OpenAI manifest (listing, review cases)
-  mcp.json                               Agent Plugins / OpenAI: strongly (remote, OAuth via CIMD)
+  .claude-plugin/plugin.json             Claude plugin manifest, Strongly address option (generated)
+  .mcp.json                              Claude: strongly (remote, at the Strongly address) (generated)
+  plugin.json                            Agent Plugins / OpenAI manifest, listing and review cases (generated)
+  mcp.json                               Agent Plugins / OpenAI / Cursor: strongly (remote, OAuth via CIMD) (generated)
+  .cursor-plugin/plugin.json             Cursor plugin manifest (generated)
+  .antigravity-plugin/plugin.json        Antigravity plugin manifest (generated)
+  mcp_config.json                        Antigravity: strongly (remote, OAuth) (generated)
+  hooks/                                 Claude SessionStart: checks the address and the CLI
   skills/strongly/                       the Strongly skill (generated)
   skills/{setup,deploy,logs,workspace}/  commands
   agents/strongly-debugger.md            agent: finds why something fails (reads only)

@@ -2,7 +2,7 @@
   "name": "strongly",
   "displayName": "Strongly",
   "version": "1.1.0",
-  "description": "Use Strongly from Claude: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
+  "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
   "author": {
     "name": "Strongly.AI",
     "url": "https://strongly.ai"
@@ -10,7 +10,16 @@
   "homepage": "https://strongly.ai",
   "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
   "license": "MIT",
-  "keywords": ["strongly", "deploy", "workspaces", "workflows", "agents", "mlops", "ai-gateway", "mcp"],
+  "keywords": [
+    "strongly",
+    "deploy",
+    "workspaces",
+    "workflows",
+    "agents",
+    "mlops",
+    "ai-gateway",
+    "mcp"
+  ],
   "icon": "./assets/icon.png",
   "documentationUrl": "https://docs.strongly.ai",
   "supportUrl": "https://www.strongly.ai/support.html",
@@ -20,7 +29,9 @@
     "claude-code": ">=2.1.328"
   },
   "network": {
-    "hosts": ["cloud.strongly.ai"]
+    "hosts": [
+      "cloud.strongly.ai"
+    ]
   },
   "userConfig": {
     "server_url": {

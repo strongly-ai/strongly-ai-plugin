@@ -1,0 +1,30 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "strongly",
+  "displayName": "Strongly",
+  "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
+  "version": "1.1.0",
+  "logo": "assets/icon.png",
+  "suggestedPrompts": [
+    "What is running in my Strongly projects?",
+    "Why did my Strongly app's last deploy fail?",
+    "Ask STAN to build a workflow that summarizes new support tickets"
+  ],
+  "author": {
+    "name": "Strongly.AI",
+    "url": "https://strongly.ai"
+  },
+  "homepage": "https://strongly.ai",
+  "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
+  "license": "MIT",
+  "keywords": [
+    "strongly",
+    "deploy",
+    "workspaces",
+    "workflows",
+    "agents",
+    "mlops",
+    "ai-gateway",
+    "mcp"
+  ]
+}

@@ -59,8 +59,8 @@ above it.
   that deploys, logs and env commands run here act on that app.
 - It does not: say the folder is not linked, which is fine. If the folder holds
   an app to deploy (a `Dockerfile`, `package.json`, `requirements.txt` or
-  `strongly.json`), suggest `strongly init` to link it, or `/strongly:deploy`
-  to create the app with the first deploy.
+  `strongly.manifest.yaml`), suggest `strongly init` to link it, or
+  `/strongly:deploy` to create the app with the first deploy.
 
 ## Answer
 

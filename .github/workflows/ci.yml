@@ -2,7 +2,8 @@
 #
 # Every push and pull request: the marketplaces and the plugin pass
 # `claude plugin validate --strict` (and the plugin directory's checks), the
-# bundled skill is exactly the skill repository's commit in skill.lock, the
+# bundled skill is exactly the skill repository's commit in skill.lock, every
+# agent's manifests are exactly what plugin.source.json gives, the
 # SessionStart hook answers correctly in every state, and every JSON file
 # parses. The eval suite (plugins/strongly/evals) calls a model, so it runs by
 # hand before a release: see README.md.
@@ -39,6 +40,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: The bundled skill is the skill repository's commit in skill.lock
         run: sh scripts/sync-skill.sh --check
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every agent's manifests are what plugin.source.json gives
+        run: sh scripts/build-manifests.sh --check
 
   hook:
     runs-on: ubuntu-latest

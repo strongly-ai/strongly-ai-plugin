@@ -2,14 +2,24 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "strongly",
   "version": "1.1.0",
-  "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN.",
+  "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
   "author": {
     "name": "Strongly.AI",
     "url": "https://strongly.ai"
   },
   "homepage": "https://strongly.ai",
   "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
-  "keywords": ["strongly", "deploy", "workspaces", "workflows", "agents", "mlops", "ai-gateway"],
+  "license": "MIT",
+  "keywords": [
+    "strongly",
+    "deploy",
+    "workspaces",
+    "workflows",
+    "agents",
+    "mlops",
+    "ai-gateway",
+    "mcp"
+  ],
   "extensions": {
     "com.openai": {
       "interface": {
@@ -18,7 +28,10 @@
         "longDescription": "Strongly is a platform for deploying apps, data, models, agents and workflows. Connect your Strongly account to list and create projects and workspaces, deploy apps and read their status and logs, build and run workflows, create and deploy agents, use the models in your AI Gateway, and hand multi-step work to STAN, Strongly's assistant, in a session you can also open in the Strongly dashboard. Everything runs as you, with your permissions.",
         "developerName": "StronglyAI, Inc.",
         "category": "Developer Tools",
-        "capabilities": ["Interactive", "Write"],
+        "capabilities": [
+          "Interactive",
+          "Write"
+        ],
         "websiteURL": "https://strongly.ai",
         "supportURL": "https://www.strongly.ai/support.html",
         "privacyPolicyURL": "https://strongly.ai/legal/privacy.html",
@@ -38,31 +51,45 @@
             {
               "description": "Lists the user's projects",
               "prompt": "List my Strongly projects.",
-              "tools_triggered": ["list_projects"],
+              "tools_triggered": [
+                "list_projects"
+              ],
               "expected_behavior": "Calls list_projects and answers with the reviewer account's seeded projects by name (for example \"Support Analytics\"), without inventing any."
             },
             {
               "description": "Reports an app's status and recent logs",
               "prompt": "Is my Strongly app ticket-dashboard running? Show me its last 20 log lines.",
-              "tools_triggered": ["list_apps", "get_app_status", "get_app_logs"],
+              "tools_triggered": [
+                "list_apps",
+                "get_app_status",
+                "get_app_logs"
+              ],
               "expected_behavior": "Finds the app ticket-dashboard with list_apps, reports its status from get_app_status (running), and quotes recent lines from get_app_logs."
             },
             {
               "description": "Explains why a workflow run failed",
               "prompt": "Why did the last run of my Strongly workflow ticket-digest fail?",
-              "tools_triggered": ["list_workflows", "list_workflow_executions", "get_execution_logs"],
+              "tools_triggered": [
+                "list_workflows",
+                "list_workflow_executions",
+                "get_execution_logs"
+              ],
               "expected_behavior": "Finds ticket-digest with list_workflows, finds its most recent failed run with list_workflow_executions, reads that run's logs with get_execution_logs, and names the failing node and the error the logs show."
             },
             {
               "description": "Lists the models in the AI Gateway",
               "prompt": "Which AI models can I use through my Strongly AI Gateway?",
-              "tools_triggered": ["list_ai_models"],
+              "tools_triggered": [
+                "list_ai_models"
+              ],
               "expected_behavior": "Calls list_ai_models and lists the account's configured models by name and provider."
             },
             {
               "description": "Hands a multi-step task to STAN",
               "prompt": "Ask STAN to create a workflow in Strongly that reads new rows from the tickets data source every hour and summarizes them.",
-              "tools_triggered": ["ask_stan"],
+              "tools_triggered": [
+                "ask_stan"
+              ],
               "expected_behavior": "Calls ask_stan with the request, then relays STAN's answer and the link to the STAN session in the Strongly dashboard."
             }
           ],
@@ -84,7 +111,7 @@
         "commerce": false
       },
       "publication": {
-        "countries": ["ALL"],
+        "countries": [],
         "release_notes": "First release: Strongly projects, workspaces, apps, workflows, agents, AI Gateway and STAN."
       }
     }

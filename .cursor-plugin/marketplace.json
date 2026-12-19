@@ -1,0 +1,16 @@
+{
+  "name": "strongly",
+  "owner": {
+    "name": "Strongly.AI"
+  },
+  "metadata": {
+    "description": "Strongly for AI assistants: build, deploy and run apps, workflows, agents and models on Strongly."
+  },
+  "plugins": [
+    {
+      "name": "strongly",
+      "source": "plugins/strongly",
+      "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly."
+    }
+  ]
+}

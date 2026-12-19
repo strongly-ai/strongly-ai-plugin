@@ -5,23 +5,35 @@
     "url": "https://strongly.ai"
   },
   "metadata": {
-    "description": "Strongly for Claude: build, deploy and run apps, workflows, agents and models on Strongly."
+    "description": "Strongly for AI assistants: build, deploy and run apps, workflows, agents and models on Strongly."
   },
   "plugins": [
     {
       "name": "strongly",
       "source": "./plugins/strongly",
-      "description": "Use Strongly from Claude: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
+      "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
       "category": "development",
       "relevance": {
         "topic": "Strongly",
         "signals": {
-          "cwd": ["**/.strongly/**"],
-          "cli": ["strongly"],
-          "hosts": ["cloud.strongly.ai"],
-          "filesRead": ["**/strongly.json", "**/.strongly/project.json"],
+          "cwd": [
+            "**/.strongly/**"
+          ],
+          "cli": [
+            "strongly"
+          ],
+          "hosts": [
+            "cloud.strongly.ai"
+          ],
+          "filesRead": [
+            "**/strongly.manifest.yaml",
+            "**/.strongly/project.json"
+          ],
           "manifestDeps": [
-            { "file": "[/\\\\](requirements[^/\\\\]*\\.txt|pyproject\\.toml)$", "pattern": "(^|[\"'\\s])strongly-ai([<>=~!\\[\\s\"']|$)" }
+            {
+              "file": "[/\\\\](requirements[^/\\\\]*\\.txt|pyproject\\.toml)$",
+              "pattern": "(^|[\"'\\s])strongly-ai([<>=~!\\[\\s\"']|$)"
+            }
           ]
         }
       }
