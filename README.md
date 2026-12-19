@@ -37,6 +37,11 @@ brew install strongly-ai/tap/strongly     # or: curl -fsSL https://strongly.ai/i
 strongly setup claude                     # add --server https://strongly.example.com for a company install
 ```
 
+You sign in at the install itself. The CLI uses Strongly Cloud,
+`https://cloud.strongly.ai`, unless you name another with
+`strongly login --server <url>` (or `STRONGLY_SERVER`); the plugin uses its
+**Strongly address** setting. Set both to the same install.
+
 The plugin tells you once, when a session starts, if the CLI is missing.
 
 ## Codex

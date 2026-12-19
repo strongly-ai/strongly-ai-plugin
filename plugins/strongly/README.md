@@ -27,6 +27,10 @@ When asked for the **Strongly address**, keep `https://cloud.strongly.ai` for
 Strongly Cloud or enter your company's Strongly address. Then ask about
 Strongly; your browser opens to approve the connection the first time.
 
+The Strongly CLI signs in the same way: Strongly Cloud by default, another
+install with `strongly login --server <url>` (or `STRONGLY_SERVER`). Use the
+same install as the plugin's **Strongly address**.
+
 ## What it contains
 
 | Part | What it does |
