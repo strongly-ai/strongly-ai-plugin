@@ -134,10 +134,18 @@ hook's tests (`tests/session-start.test.sh`) and a JSON check.
 
 The eval suite in `plugins/strongly/evals` checks that Claude picks the right
 Strongly tools, skill and command for real requests, against recorded answers
-from the MCP server. It calls a model, so run it before a release:
+from the MCP server, and that requests near Strongly but not for it (another
+cloud's deploy, a local container's logs, a Kubernetes question, an unrelated
+question) load no Strongly skill and call no Strongly tool. Each case runs with
+and without the plugin and pins its model (`model:` in `prompt.md`).
+
+`.github/workflows/evals.yml` runs it on every change to the skills, the MCP
+server, the manifests, the hook or the evals, once the repository variable
+`PLUGIN_EVALS` is `on`, with the `ANTHROPIC_API_KEY` secret and a per-run
+ceiling in `PLUGIN_EVALS_MAX_USD`. By hand:
 
 ```bash
-claude plugin eval plugins/strongly --trust-plugin --no-publish
+claude plugin eval plugins/strongly --trust-plugin --no-publish --judge-model claude-haiku-5-5
 ```
 
 ## Layout

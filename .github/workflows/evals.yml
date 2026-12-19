@@ -1,0 +1,76 @@
+# .github/workflows/evals.yml
+#
+# The eval suite (plugins/strongly/evals) on every change to what decides
+# Claude's choices: the skills, the MCP server definition, the manifests and the
+# evals themselves. Each case runs with and without the plugin (the baseline
+# arm), on the model its prompt.md pins, judged by one pinned judge, against the
+# recorded MCP answers in evals/mocks; the run fails below the threshold.
+#
+# It calls a model, so it runs only when the repository variable PLUGIN_EVALS is
+# "on" (set it once a measured run's cost is approved), with the API key in the
+# ANTHROPIC_API_KEY secret and the spending ceiling for one run in the
+# PLUGIN_EVALS_MAX_USD variable. The results are kept as the run's artifact.
+name: evals
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/strongly/skills/**'
+      - 'plugins/strongly/evals/**'
+      - 'plugins/strongly/.mcp.json'
+      - 'plugins/strongly/.claude-plugin/plugin.json'
+      - 'plugins/strongly/hooks/**'
+      - '.claude-code-version'
+  pull_request:
+    paths:
+      - 'plugins/strongly/skills/**'
+      - 'plugins/strongly/evals/**'
+      - 'plugins/strongly/.mcp.json'
+      - 'plugins/strongly/.claude-plugin/plugin.json'
+      - 'plugins/strongly/hooks/**'
+      - '.claude-code-version'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    if: vars.PLUGIN_EVALS == 'on'
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@"$(cat .claude-code-version)"
+      - name: The key and the ceiling are set
+        run: |
+          test -n "$ANTHROPIC_API_KEY" || { echo "The ANTHROPIC_API_KEY secret is not set." >&2; exit 1; }
+          test -n "${{ vars.PLUGIN_EVALS_MAX_USD }}" || { echo "The PLUGIN_EVALS_MAX_USD variable is not set." >&2; exit 1; }
+      - name: Run the eval suite
+        run: >
+          claude plugin eval plugins/strongly
+          --trust-plugin
+          --no-publish
+          --judge-model claude-haiku-5-5
+          --threshold 1.0
+          --max-cost-usd "${{ vars.PLUGIN_EVALS_MAX_USD }}"
+          --json results.json
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: |
+            results.json
+            plugins/strongly/evals/results/
+          if-no-files-found: ignore

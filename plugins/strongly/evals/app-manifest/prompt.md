@@ -2,6 +2,7 @@
 description: Writing a strongly.manifest.yaml uses the Strongly skill and gets the format right.
 tags: [skill]
 max_turns: 10
+model: claude-sonnet-5-5
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
