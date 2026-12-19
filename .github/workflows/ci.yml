@@ -24,8 +24,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The version in .claude-code-version, so a new Claude Code release never
+      # changes what passes; moving it is a commit like any other.
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+        run: npm install -g @anthropic-ai/claude-code@"$(cat .claude-code-version)"
       - name: Validate the Claude marketplace
         run: claude plugin validate --strict .
       - name: Validate the plugin

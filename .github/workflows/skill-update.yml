@@ -1,0 +1,63 @@
+# .github/workflows/skill-update.yml
+#
+# Keeps the bundled Strongly skill on the skill repository's main branch: every
+# hour (and on demand), move skill.lock to the skill's newest commit with
+# scripts/sync-skill.sh --update; when that changes anything, check the plugin
+# exactly as ci.yml does and push the update to main. A push made with the
+# workflow's own token does not start ci.yml, so the checks run here, before the
+# push, and nothing is pushed when one fails.
+name: skill-update
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: skill-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move skill.lock to the skill's main and write the copy
+        run: sh scripts/sync-skill.sh --update
+      - name: Anything changed?
+        id: diff
+        run: |
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The bundled skill is already the skill's main."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        if: steps.diff.outputs.changed == 'true'
+        run: npm install -g @anthropic-ai/claude-code@"$(cat .claude-code-version)"
+      - name: Validate the marketplace and the plugin
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          claude plugin validate --strict .
+          claude plugin validate --strict --profile directory plugins/strongly
+      - name: The copy is exactly the commit in skill.lock
+        if: steps.diff.outputs.changed == 'true'
+        run: sh scripts/sync-skill.sh --check
+      - name: Push the update to main
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          commit=$(sed -n 's/^commit=//p' skill.lock)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add skill.lock plugins/strongly/skills/strongly
+          git commit -m "chore(skill): pin the bundled skill to ${commit:0:7} (the skill repository's main)"
+          git push origin HEAD:main

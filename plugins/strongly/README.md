@@ -38,10 +38,22 @@ same install as the plugin's **Strongly address**.
 | Option **Strongly address** | The Strongly install the plugin connects to: Strongly Cloud by default, or your company's own. Change it in `/config` or with `claude plugin configure strongly`. |
 | MCP server `strongly` | Your install's MCP server, at the Strongly address followed by `/mcp`. You sign in with your Strongly account (OAuth) the first time a tool is used. |
 | Skill `strongly` | How the Strongly platform works, and when to use the MCP tools, the CLI or the API. |
-| `/strongly:deploy [folder] [app]` | Deploys a local folder as an app (needs the Strongly CLI's local tools). |
+| `/strongly:deploy [folder] [app]` | Deploys a local folder as an app (needs the Strongly CLI's local tools). Runs only when you type it. |
 | `/strongly:logs <app> [seconds]` | Reads or follows an app's logs and explains errors. |
-| `/strongly:workspace <workspace> [status\|start\|push\|pull\|terminal]` | Checks or starts a workspace, and moves files between this computer and it. |
-| SessionStart hook | When a session starts, says if the Strongly address cannot work, and (once) if the Strongly CLI is missing. It reads nothing but its own settings and makes no network call. |
+| `/strongly:workspace <workspace> [status\|start\|push\|pull\|terminal]` | Checks or starts a workspace, and moves files between this computer and it. Runs only when you type it. |
+| SessionStart hook | When a session starts, says if the Strongly address cannot work, and (once) if the Strongly CLI is missing. |
+
+## What it reads, writes and sends
+
+| Part | Reads | Writes | Network |
+| --- | --- | --- | --- |
+| MCP server `strongly` | Nothing on this computer | Nothing on this computer; Claude Code keeps the sign-in in its own credential store | Only the Strongly address you set (Strongly Cloud, `cloud.strongly.ai`, by default): the tool calls Claude makes, as you, with your permissions |
+| SessionStart hook | The plugin's **Strongly address** option, and `PATH` to find whether the `strongly` command is installed | One empty file, `cli-notice-shown`, in the plugin's own data folder (`CLAUDE_PLUGIN_DATA`), so the CLI notice is shown only once | None |
+| Skills | Nothing themselves; they tell Claude which tools to use | Nothing | None |
+| `/strongly:deploy` and `/strongly:workspace` | The folder you name, through the Strongly CLI's local tools | Files you pull from a workspace, where you say | Only your Strongly install, through the CLI |
+
+The plugin collects no telemetry and runs no other program than the hook's
+`sh` script.
 
 ## Files on this computer: the Strongly CLI
 

@@ -12,7 +12,19 @@
       "name": "strongly",
       "source": "./plugins/strongly",
       "description": "Use Strongly from Claude: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
-      "category": "development"
+      "category": "development",
+      "relevance": {
+        "topic": "Strongly",
+        "signals": {
+          "cwd": ["**/.strongly/**"],
+          "cli": ["strongly"],
+          "hosts": ["cloud.strongly.ai"],
+          "filesRead": ["**/strongly.json", "**/.strongly/project.json"],
+          "manifestDeps": [
+            { "file": "[/\\\\](requirements[^/\\\\]*\\.txt|pyproject\\.toml)$", "pattern": "(^|[\"'\\s])strongly-ai([<>=~!\\[\\s\"']|$)" }
+          ]
+        }
+      }
     }
   ]
 }

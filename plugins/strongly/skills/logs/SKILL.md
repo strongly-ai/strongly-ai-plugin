@@ -1,6 +1,7 @@
 ---
 name: logs
-description: Show and follow a Strongly app's logs and explain any errors in them. Use when the user asks what an app is doing, why it fails, or to watch its logs.
+description: Shows and follows a Strongly app's logs and explains any errors in them.
+when_to_use: The user asks what a Strongly app is doing, why it fails or crashes, or to watch or tail its logs.
 argument-hint: "<app> [seconds]"
 ---
 

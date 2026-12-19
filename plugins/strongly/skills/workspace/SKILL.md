@@ -1,7 +1,12 @@
 ---
 name: workspace
-description: Work with a Strongly workspace from this computer - check or start it, push or pull project files, and open a terminal in it. Use when the user wants to move code between their laptop and a Strongly workspace.
+description: Works with a Strongly workspace from this computer - checks or starts it, pushes or pulls project files, and opens a terminal in it.
+when_to_use: The user runs /strongly:workspace to move code between this computer and a Strongly workspace, start one, or open its terminal.
 argument-hint: "<workspace> [status|start|push <path>|pull [dest]|terminal]"
+# Pushing and pulling overwrite files (in the workspace's project code, or on
+# this computer) and starting a workspace uses compute: it starts only when the
+# user runs /strongly:workspace, never because Claude decided to.
+disable-model-invocation: true
 ---
 
 # Work with a Strongly workspace

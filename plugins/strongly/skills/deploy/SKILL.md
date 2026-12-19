@@ -1,7 +1,11 @@
 ---
 name: deploy
-description: Deploy a folder on this computer as a Strongly app and report its URL. Use when the user asks to deploy, ship or publish local code to Strongly.
+description: Deploys a folder on this computer as a Strongly app and reports its URL.
+when_to_use: The user runs /strongly:deploy to deploy, ship or publish local code to Strongly.
 argument-hint: "[folder] [app name]"
+# A deploy changes what runs for the app's users: it starts only when the user
+# runs /strongly:deploy, never because Claude decided to.
+disable-model-invocation: true
 ---
 
 # Deploy a local folder to Strongly
