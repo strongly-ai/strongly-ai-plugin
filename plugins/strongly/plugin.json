@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "strongly",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN.",
   "author": {
     "name": "Strongly.AI",
@@ -48,10 +48,10 @@
               "expected_behavior": "Finds the app ticket-dashboard with list_apps, reports its status from get_app_status (running), and quotes recent lines from get_app_logs."
             },
             {
-              "description": "Starts a stopped workspace",
-              "prompt": "Start my Strongly workspace named analysis-box.",
-              "tools_triggered": ["list_workspaces", "start_workspace"],
-              "expected_behavior": "Finds analysis-box with list_workspaces, calls start_workspace on its id, and says it is starting."
+              "description": "Explains why a workflow run failed",
+              "prompt": "Why did the last run of my Strongly workflow ticket-digest fail?",
+              "tools_triggered": ["list_workflows", "list_workflow_executions", "get_execution_logs"],
+              "expected_behavior": "Finds ticket-digest with list_workflows, finds its most recent failed run with list_workflow_executions, reads that run's logs with get_execution_logs, and names the failing node and the error the logs show."
             },
             {
               "description": "Lists the models in the AI Gateway",

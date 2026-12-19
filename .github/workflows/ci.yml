@@ -1,0 +1,53 @@
+# .github/workflows/ci.yml
+#
+# Every push and pull request: the marketplaces and the plugin pass
+# `claude plugin validate --strict` (and the plugin directory's checks), the
+# bundled skill is exactly the skill repository's commit in skill.lock, the
+# SessionStart hook answers correctly in every state, and every JSON file
+# parses. The eval suite (plugins/strongly/evals) calls a model, so it runs by
+# hand before a release: see README.md.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Validate the Claude marketplace
+        run: claude plugin validate --strict .
+      - name: Validate the plugin
+        run: claude plugin validate --strict --profile directory plugins/strongly
+
+  skill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The bundled skill is the skill repository's commit in skill.lock
+        run: sh scripts/sync-skill.sh --check
+
+  hook:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SessionStart hook
+        run: sh tests/session-start.test.sh
+
+  json:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every JSON file parses
+        run: find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 jq empty

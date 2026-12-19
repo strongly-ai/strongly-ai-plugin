@@ -11,7 +11,7 @@
     {
       "name": "strongly",
       "source": "./plugins/strongly",
-      "description": "Use Strongly from Claude: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, plus deploying and syncing files from this computer.",
+      "description": "Use Strongly from Claude: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
       "category": "development"
     }
   ]

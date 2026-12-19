@@ -1,19 +1,34 @@
 {
   "name": "strongly",
-  "version": "1.0.0",
-  "description": "Use Strongly from Claude: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, plus deploying and syncing files from this computer.",
+  "displayName": "Strongly",
+  "version": "1.1.0",
+  "description": "Use Strongly from Claude: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
   "author": {
     "name": "Strongly.AI",
     "url": "https://strongly.ai"
   },
   "homepage": "https://strongly.ai",
   "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
-  "keywords": ["strongly", "deploy", "workspaces", "workflows", "agents", "mlops", "ai-gateway"],
+  "license": "MIT",
+  "keywords": ["strongly", "deploy", "workspaces", "workflows", "agents", "mlops", "ai-gateway", "mcp"],
   "icon": "./assets/icon.png",
   "documentationUrl": "https://docs.strongly.ai",
+  "supportUrl": "https://strongly.ai/support.html",
   "privacyPolicyUrl": "https://strongly.ai/legal/privacy.html",
   "termsOfServiceUrl": "https://strongly.ai/legal/terms.html",
+  "engines": {
+    "claude-code": ">=2.1.328"
+  },
   "network": {
     "hosts": ["cloud.strongly.ai"]
+  },
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "Strongly address",
+      "description": "The address you open Strongly at: https://cloud.strongly.ai for Strongly Cloud, or your company's own, such as https://strongly.example.com. No trailing slash and no /mcp.",
+      "default": "https://cloud.strongly.ai",
+      "required": true
+    }
   }
 }

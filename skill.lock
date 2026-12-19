@@ -1,0 +1,8 @@
+# skill.lock
+#
+# The Strongly skill has one source: the strongly/ folder of the repository
+# below. plugins/strongly/skills/strongly is generated from it at this commit by
+# scripts/sync-skill.sh and never edited by hand; CI fails when the two differ.
+# To ship a newer skill: scripts/sync-skill.sh --update, then commit both.
+repository=https://github.com/strongly-ai/strongly-ai-skill
+commit=3b34e6ea27e5fec03a2cc250ef34d9a742a916da

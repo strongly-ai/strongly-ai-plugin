@@ -1,0 +1,1 @@
+{"data":[{"_id":"wf-tdigest9","name":"ticket-digest","description":"Every night: read new support tickets and email a summary","status":"active","mode":"batch","tags":["support"],"health":"failing","executionCount":42,"lastExecutionAt":"2026-12-19T02:00:00Z","createdAt":"2026-10-03T12:00:00Z","lastUpdated":"2026-12-10T15:12:00Z"}],"meta":{"total":1,"limit":50,"nextCursor":null}}

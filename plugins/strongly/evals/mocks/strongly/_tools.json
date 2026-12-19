@@ -1,0 +1,103 @@
+{
+  "tools": [
+    {
+      "name": "search_tools",
+      "title": "Search tools",
+      "description": "Find the platform tools that do something, by describing it (\"deploy an app\", \"read a workflow run's logs\", \"fine-tune a model\"). Answers each tool's name, description and input schema; call one with call_tool. The listed tools are the common ones: search for anything else.",
+      "inputSchema": { "type": "object", "properties": { "query": { "type": "string", "description": "What you want to do" } }, "required": ["query"], "additionalProperties": false },
+      "annotations": { "title": "Search tools", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "call_tool",
+      "title": "Call a tool",
+      "description": "Call a platform tool that search_tools found, by its name, with its arguments (as its input schema says). Answers what the tool answered.",
+      "inputSchema": { "type": "object", "properties": { "name": { "type": "string", "description": "The tool's name, as search_tools gave it" }, "arguments": { "type": "object", "description": "The tool's arguments" } }, "required": ["name"], "additionalProperties": false },
+      "annotations": { "title": "Call a tool", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
+    },
+    {
+      "name": "ask_stan",
+      "title": "Ask STAN",
+      "description": "Hand a task or a question to STAN, the platform's own agent, which builds, deploys, runs and monitors apps, agents, workflows and models as you. Starts a STAN session (give modelId, one of list_ai_models' chat models) or continues one (give its sessionId); waits for STAN's answer and returns it with the session's link in the dashboard.",
+      "inputSchema": { "type": "object", "properties": { "message": { "type": "string", "description": "What you ask STAN" }, "sessionId": { "type": "string", "description": "A STAN session to continue (from an earlier ask_stan)" }, "modelId": { "type": "string", "description": "The model STAN uses in a new session (required without sessionId)" } }, "required": ["message"], "additionalProperties": false },
+      "annotations": { "title": "Ask STAN", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
+    },
+    {
+      "name": "list_projects",
+      "description": "List projects with optional search, status, category, and tag filters. Supports pagination. Each project is a summary: _id, name, description, status, owner, icon, category, tags, visibility, filesystemType, volumeId, createdAt, updatedAt. Use get_project for the full record (readme, collaborators, filesystem config).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search projects by name or description" }, "status": { "type": "string", "description": "Only projects with this status; every project when left out" }, "category": { "type": "string", "description": "Only projects of this category; every category when left out" }, "tag": { "type": "string", "description": "Filter by tag name" }, "limit": { "type": "number", "description": "Max number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } } },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_apps",
+      "description": "List apps with optional search, status, and runtime environment filters. Returns paginated results. Each app is a summary: _id, name, displayName, description, status, owner, url, instances, cpu, memory, disk, tags, marketplace, marketplaceAppName, homeAppEnabled, createdAt, updatedAt, and waiting ({ reason, detail }) while it waits for a machine to start on. Use get_app for the full app (build, deployment, auth, permissions, services, environment variables).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search apps by name or description" }, "status": { "type": "string", "description": "Only apps with this status" }, "environmentId": { "type": "string", "description": "Only apps on this runtime environment" }, "limit": { "type": "number", "description": "Max results (default 20)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } } },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_app",
+      "description": "Get full details of a specific app (its build without log lines: get_app_build_logs reads them): address, status, deployment info, configuration, permissions. rollout is how its latest deploy ended (in-progress, complete, or failed with reason, version and rolledBackTo; see get_app_status) and deployError why it did not complete.",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "include": { "type": "string", "description": "Comma-separated extras: \"analytics\" adds the usage summary" }, "range": { "type": "string", "description": "Analytics range: 7d, 30d (default) or 90d" } }, "required": ["appId"] },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_app_status",
+      "description": "Get an app's status: status is its serving state (running, updating, deploying, stopped, building, error, ...); rollout is how its latest deploy ended: { status: in-progress | complete | failed, reason, version, rolledBackTo, logTail, startedAt, finishedAt }, and deployError the same failure in one sentence. Once deployed it also carries what Kubernetes reports (deployment replicas, pods). Before it is deployed, message says the next step (wait for the build, deploy_app, or fix a failed build).",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" } }, "required": ["appId"] },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_app_logs",
+      "description": "Get recent logs from an app's pods. Useful for debugging issues.",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "lines": { "type": "number", "description": "Number of most recent log lines to return; omitted, the container's whole log since it started" }, "skipNewest": { "type": "number", "description": "How many of the newest lines to skip; with lines, the page of lines before them (read a long log from its end)" }, "since": { "type": "string", "description": "Return logs since this ISO 8601 timestamp" }, "container": { "type": "string", "description": "Specific container name to get logs from" } }, "required": ["appId"] },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_app_build_logs",
+      "description": "Get the Docker image BUILD logs for an app - the real compiler / pip / npm output. Call this the MOMENT a build reports failed; it is the only way to see WHY the build failed, so never redeploy blind. Distinct from get_app_logs, which reads the RUNNING pod - a failed build produces no pod, so get_app_logs cannot help there.",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "limit": { "type": "number", "description": "The newest N build-log lines; every line when left out" }, "level": { "type": "string", "enum": ["debug", "info", "warning", "error"], "description": "Only build-log lines of this level; every line when left out" }, "since": { "type": "string", "description": "Only build-log lines since this ISO 8601 timestamp" } }, "required": ["appId"] },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_workspaces",
+      "description": "List workspaces with optional pagination, search, status, and project filters. Each workspace is a summary: _id, name, description, status, owner, projectId, environmentId, environment, resources, workspaceUrl (where its IDE opens in a browser: give the user this address), url, branch, workspaceVolumeSize, lastAction, lastActionAt, lastAccessedAt, createdAt, updatedAt. Use get_workspace for the full workspace.",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search workspaces by name or description" }, "status": { "type": "string", "description": "Only workspaces with this status; every workspace when left out" }, "projectId": { "type": "string", "description": "Filter by project ID" }, "limit": { "type": "number", "description": "Max number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" }, "sort": { "type": "string", "description": "Sort field and direction" } } },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_workspace",
+      "description": "Get details of a specific workspace by ID. workspaceUrl is the address its IDE opens at in a browser: give the user it as it is, never build one.",
+      "inputSchema": { "type": "object", "properties": { "workspaceId": { "type": "string", "description": "Workspace ID" } }, "required": ["workspaceId"] },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_workflows",
+      "description": "List workflows with optional search, status filter, tag filter, and pagination. Each workflow is a summary: _id, name, description, status, mode, agentStatus, workflowType, ownerId, ownerName, tags, isPublic, appId, deploymentStatus, health, healthUpdatedAt, executionCount, lastExecutionAt, createdAt, lastUpdated. Use get_workflow for the full workflow (nodes, connections, settings, scopes, versions, deployment).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search term to filter by name or description" }, "status": { "type": "string", "enum": ["draft", "active", "paused"], "description": "Only workflows in this state" }, "tag": { "type": "string", "description": "Filter by tag" }, "limit": { "type": "number", "description": "Max results per page (default 50, max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } } },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_workflow_executions",
+      "description": "List executions for a single workflow, newest first, with optional search and status/trigger/time filters. Each run is its summary: _id, workflowId, workflowName, status, triggerType, errorMessage, progress (nodes, percentage), durationMs, startedAt, endedAt, createdAt. Use get_execution for a run's outputs, inputs and failed nodes.",
+      "inputSchema": { "type": "object", "properties": { "workflowId": { "type": "string", "description": "Workflow ID" }, "q": { "type": "string", "description": "Search the runs: a match on the trigger type, the error message or an agent run's transcript" }, "status": { "type": "string", "description": "Only runs with this status: pending, running, completed, completed_with_gaps, partial_success, failed, stopped, cancelled, error, timeout" }, "triggerType": { "type": "string", "description": "Filter by trigger type" }, "since": { "type": "string", "description": "ISO date - only executions created at or after this time" }, "until": { "type": "string", "description": "ISO date - only executions created at or before this time" }, "limit": { "type": "number", "description": "Results per page (default 50, max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": ["workflowId"] },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_execution",
+      "description": "Get a single workflow execution with full details including definition and results. failedNodes names every failed node with its error.",
+      "inputSchema": { "type": "object", "properties": { "executionId": { "type": "string", "description": "Execution ID" } }, "required": ["executionId"] },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_execution_logs",
+      "description": "Get a workflow execution's whole log, newest first, a page at a time (meta.total counts every matching line; meta.nextCursor reaches each one), optionally filtered by log level and by the pod that wrote the line, and searched in the message and metadata. limit is capped at 200.",
+      "inputSchema": { "type": "object", "properties": { "executionId": { "type": "string", "description": "Execution ID" }, "level": { "type": "string", "enum": ["debug", "info", "warning", "error"], "description": "Only logs of this level" }, "podName": { "type": "string", "description": "Only the lines this pod wrote" }, "q": { "type": "string", "description": "Only the lines whose message or metadata holds this text (any case)" }, "limit": { "type": "number", "description": "Results per page (max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": ["executionId"] },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_ai_models",
+      "description": "List AI models with pagination, filtering by type/status/provider/modelType, and search.",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search term to match against name, description, provider, or vendorModelId" }, "type": { "type": "string", "enum": ["third-party", "self-hosted"], "description": "Only models of this kind; every kind when left out" }, "status": { "type": "string", "description": "Only models with this status; every status when left out" }, "provider": { "type": "string", "description": "Only models of this provider (e.g. openai); every provider when left out" }, "modelType": { "type": "string", "description": "Only models of this type, or of any of several, comma-separated (chat,multimodal,completion: the models an agent can run on); every type when left out" }, "limit": { "type": "number", "description": "Max number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" }, "sort": { "type": "string", "description": "Sort field and direction" } } },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    }
+  ]
+}

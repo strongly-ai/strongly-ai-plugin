@@ -7,15 +7,19 @@ argument-hint: "[folder] [app name]"
 # Deploy a local folder to Strongly
 
 Deploy `$ARGUMENTS` (a folder, default the current one, and optionally the app's
-name) with the `deploy_local_folder` tool of the `strongly-local` MCP server.
+name) with the `deploy_local_folder` tool of the `strongly-local` MCP server, the
+Strongly CLI's local tools.
 
-1. If `strongly-local` is not connected, tell the user to install the Strongly
-   CLI (`curl -fsSL https://strongly.ai/install.sh | sh` or
-   `brew install strongly-ai/tap/strongly`) and run `strongly setup claude`,
-   then stop.
+1. If no `strongly-local` tools are listed, the Strongly CLI is not set up for
+   Claude Code. Tell the user to install it
+   (`brew install strongly-ai/tap/strongly`, or
+   `curl -fsSL https://strongly.ai/install.sh | sh`) and run
+   `strongly setup claude`, which signs them in and adds the local tools, then
+   stop. Never ask for an API key or upload the folder another way.
 2. Check that the folder can be built as a container: a `Dockerfile`, or a
-   project the Strongly skill's app guide says the platform builds. If neither,
-   say what is missing and offer to add it before deploying.
+   project the Strongly skill's app guide says the platform builds, with a
+   `strongly.manifest.yaml`. If something is missing, say what and offer to add
+   it before deploying.
 3. Find out whether the app exists (`list_apps` on the `strongly` server). A new
    app needs a size: ask the user for an environment (`environmentId`) or for
    `cpu` and `memory` (for example `0.5` and `1GB`). Never pick one silently.
