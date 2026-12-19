@@ -360,6 +360,20 @@ curl -s -X PUT "${auth[@]}" -F "file=@bundle.zip;type=application/zip" "$BASE/ap
 # then deploy again. The running version keeps serving until that deploy.
 ```
 
+A large bundle, or one sent over a connection that may drop, goes as a **resumable upload**
+(`apps:deploy`): `POST /apps/:id/source-uploads` `{size}` (201: `_id`, `partBytes`,
+`expiresAt`), then each part `PUT /apps/:appId/source-uploads/:uploadId/parts/:partNumber`
+(1 to 10000; every part but the last exactly `partBytes` long; body the part's bytes with
+`Content-Type: application/octet-stream`, `Content-Length` and
+`Content-Digest: sha-256=:<base64 of the part's SHA-256>:`; `400 digest-mismatch`: send it
+again; sending a part again replaces it), `GET …/:id/parts` (cursor-paged
+`{partNumber, sha256, size}`) to resume, then `POST …/:id/complete` `{description?,
+deployWhenBuilt?}`: 202 with the app, its build started once (completing again starts no
+second build); `409 parts-incomplete` names `missingParts`. `POST …/:id/abort` drops it. Not
+completed in 7 days: `410 upload-expired`. Python:
+`client.apps.deploy_upload_resumable(app_id, "bundle.zip", deploy_when_built=True)`.
+Volume files have the same shape: compute.md.
+
 ### Version history and rollback
 
 Every rollout that runs something new (a new build, or changed settings) records a version:
@@ -385,7 +399,15 @@ curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/versions/$VERSION_ID/deploy" | 
 
 Lifecycle: `GET /apps` · `GET /apps/stats` · `GET/PATCH /apps/:id` · `PUT /apps/:id/env` ·
 `GET/PATCH /apps/:id/permissions` + `…/permissions/members` · `POST /apps/:id/start|stop|restart` ·
-`GET /apps/:id/logs` · `GET /apps/:id/metrics` · `GET /apps/:id/time-series` · `DELETE /apps/:id`.
+`GET /apps/:id/logs` · `GET /apps/:id/log-stream` · `GET /apps/:id/metrics` · `GET /apps/:id/time-series` · `DELETE /apps/:id`.
+
+To watch a log live, follow `GET /apps/:id/log-stream` (agents: `/agents/:id/log-stream`, runs:
+`/workflows/-/executions/:id/log-stream`): Server-Sent Events, each line once with an `id`; on a
+drop reconnect with `Last-Event-ID: <last id>` and nothing is missed or repeated. Events `log`,
+`pod`, `gap` (lines Kubernetes no longer kept); `end` with `reason` `finished` (stop),
+`access-ended` (stop), `credential-expired` (sign in again, reconnect) or `unavailable`
+(reconnect). `lines` (default 100; `0` only new), `since`, `container`. In Python:
+`for e in client.apps.follow_logs(app_id): print(e.message)` reconnects for you.
 
 An environment variable's name (create, `PATCH`, `PUT …/env`, a marketplace deploy) is letters,
 digits, `_`, `-` or `.`, not starting with a digit; any other (`QA=BAD`, `1ST`)
