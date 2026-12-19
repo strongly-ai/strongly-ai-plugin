@@ -3,16 +3,30 @@
     {
       "name": "search_tools",
       "title": "Search tools",
-      "description": "Find the platform tools that do something, by describing it (\"deploy an app\", \"read a workflow run's logs\", \"fine-tune a model\"). Answers each tool's name, description and input schema; call one with call_tool. The listed tools are the common ones: search for anything else.",
+      "description": "Find the platform tools that do something, by describing it (\"deploy an app\", \"read a workflow run's logs\", \"fine-tune a model\"). Answers each tool's name, a one-line summary and callWith: the dispatcher to call it with (call_read_tool for a tool that only reads, call_tool for one that changes something). Read a tool's arguments with describe_tool before calling it. The listed tools are the common ones: search for anything else.",
       "inputSchema": { "type": "object", "properties": { "query": { "type": "string", "description": "What you want to do" } }, "required": ["query"], "additionalProperties": false },
       "annotations": { "title": "Search tools", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
+      "name": "describe_tool",
+      "title": "Describe a tool",
+      "description": "Read one platform tool's whole definition, by its name (from search_tools): what it does, its input schema (the arguments to give call_read_tool or call_tool), what it answers, its annotations and callWith.",
+      "inputSchema": { "type": "object", "properties": { "name": { "type": "string", "description": "The tool's name, as search_tools gave it" } }, "required": ["name"], "additionalProperties": false },
+      "annotations": { "title": "Describe a tool", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "call_read_tool",
+      "title": "Call a read tool",
+      "description": "Call a platform tool that only reads (search_tools gave it callWith: call_read_tool), by its name, with its arguments. Changes nothing. Answers what the tool answered. A tool that changes something is refused: call it with call_tool.",
+      "inputSchema": { "type": "object", "properties": { "name": { "type": "string", "description": "The tool's name, as search_tools gave it (one with callWith: call_read_tool)" }, "arguments": { "type": "object", "description": "The tool's arguments, as its input schema says" } }, "required": ["name"], "additionalProperties": false },
+      "annotations": { "title": "Call a read tool", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true }
+    },
+    {
       "name": "call_tool",
-      "title": "Call a tool",
-      "description": "Call a platform tool that search_tools found, by its name, with its arguments (as its input schema says). Answers what the tool answered.",
-      "inputSchema": { "type": "object", "properties": { "name": { "type": "string", "description": "The tool's name, as search_tools gave it" }, "arguments": { "type": "object", "description": "The tool's arguments" } }, "required": ["name"], "additionalProperties": false },
-      "annotations": { "title": "Call a tool", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
+      "title": "Call a write tool",
+      "description": "Call a platform tool that creates, changes, runs, deploys or deletes something (search_tools gave it callWith: call_tool), by its name, with its arguments. Answers what the tool answered. A tool that only reads is refused: call it with call_read_tool.",
+      "inputSchema": { "type": "object", "properties": { "name": { "type": "string", "description": "The tool's name, as search_tools gave it (one with callWith: call_tool)" }, "arguments": { "type": "object", "description": "The tool's arguments, as its input schema says" } }, "required": ["name"], "additionalProperties": false },
+      "annotations": { "title": "Call a write tool", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
     },
     {
       "name": "ask_stan",
