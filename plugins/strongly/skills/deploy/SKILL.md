@@ -26,5 +26,14 @@ Strongly CLI's local tools.
 4. Call `deploy_local_folder` with `path`, `app` and, for a new app, the size.
    It honours `.gitignore` and `.stronglyignore`, waits for the build and the
    rollout, and returns the URL.
+   A build and rollout often take longer than one tool call waits. Then the
+   tool answers `"status": "running"` with a `jobId` while the deploy goes on
+   on this computer. Call `get_local_job` with that `jobId`: it waits up to
+   about 40 seconds and returns the result once the deploy has ended, or
+   `running` again; call it again until it answers with the result. Tell the
+   user the deploy is still building between calls. Never call
+   `deploy_local_folder` again for the same folder while its job runs: that
+   starts a second deploy. If the user asks to stop, call `cancel_local_job`
+   with the `jobId`.
 5. Report the URL. On a failed build or rollout, show the log tail the tool
    returned, explain the cause, and offer a fix.
