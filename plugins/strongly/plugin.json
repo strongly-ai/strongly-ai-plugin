@@ -20,7 +20,7 @@
         "category": "Developer Tools",
         "capabilities": ["Interactive", "Write"],
         "websiteURL": "https://strongly.ai",
-        "supportURL": "https://docs.strongly.ai",
+        "supportURL": "https://www.strongly.ai/support.html",
         "privacyPolicyURL": "https://strongly.ai/legal/privacy.html",
         "termsOfServiceURL": "https://strongly.ai/legal/terms.html",
         "defaultPrompt": [

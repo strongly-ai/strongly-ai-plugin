@@ -51,6 +51,6 @@ strongly setup claude                     # signs you in and adds the local tool
 
 ## Support
 
-- Support: https://strongly.ai/support.html
+- Support: https://www.strongly.ai/support.html
 - Documentation: https://docs.strongly.ai
 - Privacy policy: https://strongly.ai/legal/privacy.html

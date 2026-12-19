@@ -13,7 +13,7 @@
   "keywords": ["strongly", "deploy", "workspaces", "workflows", "agents", "mlops", "ai-gateway", "mcp"],
   "icon": "./assets/icon.png",
   "documentationUrl": "https://docs.strongly.ai",
-  "supportUrl": "https://strongly.ai/support.html",
+  "supportUrl": "https://www.strongly.ai/support.html",
   "privacyPolicyUrl": "https://strongly.ai/legal/privacy.html",
   "termsOfServiceUrl": "https://strongly.ai/legal/terms.html",
   "engines": {
