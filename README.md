@@ -7,7 +7,9 @@ The plugin connects your assistant to your Strongly install's MCP server, which
 covers projects, workspaces, apps, workflows, agents, the AI Gateway and STAN.
 You sign in with your Strongly account in the browser; there is no API key to
 create. The plugin also ships the Strongly skill and the commands
-`/strongly:deploy`, `/strongly:logs` and `/strongly:workspace`.
+`/strongly:setup` (start here), `/strongly:deploy`, `/strongly:logs` and
+`/strongly:workspace`, and the `strongly-debugger` agent, which finds why an
+app, agent or workflow run fails.
 
 Work on files on your computer (deploying a folder, copying code to and from a
 workspace, uploading data, following logs live) needs the Strongly CLI's local
@@ -163,7 +165,8 @@ plugins/strongly/
   plugin.json                            Agent Plugins / OpenAI manifest (listing, review cases)
   mcp.json                               Agent Plugins / OpenAI: strongly (remote, OAuth via CIMD)
   skills/strongly/                       the Strongly skill (generated)
-  skills/{deploy,logs,workspace}/        commands
+  skills/{setup,deploy,logs,workspace}/  commands
+  agents/strongly-debugger.md            agent: finds why something fails (reads only)
   evals/                                 eval suite and MCP server mocks
   assets/icon.png                        icon
 ```
