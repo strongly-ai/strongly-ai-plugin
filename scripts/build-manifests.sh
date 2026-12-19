@@ -10,6 +10,24 @@
 #                                        difference when a generated file is not
 #                                        exactly what the source gives (CI runs
 #                                        this)
+#   --channel latest|stable              the release channel to write or check
+#                                        (default latest)
+#
+# Release channels (README.md, "Channels"). Each channel is a branch with its
+# own marketplace name (marketplace.channels in the source); Claude Code tells
+# marketplaces apart by name, so a user can add both.
+#   latest  main. The Claude plugin.json carries no version, so Claude Code
+#           computes the version from the commit and every commit to main
+#           reaches latest users.
+#   stable  the stable branch: the newest release tag plus its manifests, which
+#           .github/workflows/stable-channel.yml writes with --channel stable.
+#           The Claude plugin.json carries the release version, so stable users
+#           update only when a release moves it.
+# The version is set in the plugin manifest only, never in a marketplace entry
+# (https://code.claude.com/docs/en/plugins/loading.md). The other agents'
+# manifests carry the version on both channels: the Agent Plugins and
+# Antigravity schemas and the Cursor reference define it as the plugin's
+# version, and their marketplaces have no commit-based versions.
 #
 # Targets, and the documentation each one follows (only fields these documents
 # define are written):
@@ -53,14 +71,28 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 source_file="$root/plugin.source.json"
 
+usage() {
+  echo "usage: scripts/build-manifests.sh [--check] [--channel latest|stable]" >&2
+  exit 2
+}
+
 mode=write
-case "${1:-}" in
-  '') ;;
-  --check) mode=check ;;
-  *)
-    echo "usage: scripts/build-manifests.sh [--check]" >&2
-    exit 2
-    ;;
+channel=latest
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --check) mode=check ;;
+    --channel)
+      [ "$#" -ge 2 ] || usage
+      channel=$2
+      shift
+      ;;
+    *) usage ;;
+  esac
+  shift
+done
+case "$channel" in
+  latest|stable) ;;
+  *) usage ;;
 esac
 
 files='plugins/strongly/.claude-plugin/plugin.json
@@ -80,11 +112,20 @@ def address: .mcpServer.address.default;
 def mcp_url: address + .mcpServer.path;
 def host: address | sub("^https://"; "") | sub("[:/].*$"; "");
 def relative: "./" + .;
+def channel: .marketplace.channels[$channel];
 '
 
 # The limits the formats' documentation sets on source values.
 limits='
 [
+  (if (.version | test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")) then empty
+   else "version must be semver MAJOR.MINOR.PATCH, such as 1.2.0 (release tags are plugin-vMAJOR.MINOR.PATCH)" end),
+  (if (.marketplace.channels | keys) == ["latest", "stable"] then empty
+   else "marketplace.channels holds exactly latest and stable" end),
+  (if (.marketplace.channels.latest.name) != (.marketplace.channels.stable.name) then empty
+   else "each channel needs its own marketplace name (Claude Code tells marketplaces apart by name)" end),
+  (.marketplace.channels[] | select((.name | test("^[a-z0-9]+(-[a-z0-9]+)*$")) | not)
+   | "marketplace name \"\(.name)\" must be lowercase kebab-case"),
   (if (.name | test("^[a-z0-9]+(-[a-z0-9]+)*$")) then empty
    else "name must be lowercase kebab-case (Agent Plugins, Cursor, Antigravity)" end),
   (if (.displayName | length) <= 30 then empty
@@ -133,7 +174,7 @@ filter_for() {
       required: true
     }
   }
-}' ;;
+} | if $channel == "latest" then del(.version) else . end' ;;
     plugins/strongly/.mcp.json) printf '%s' '
 {
   mcpServers: {
@@ -145,9 +186,9 @@ filter_for() {
 }' ;;
     .claude-plugin/marketplace.json) printf '%s' '
 {
-  name: .marketplace.name,
+  name: channel.name,
   owner: .marketplace.owner,
-  metadata: { description: .marketplace.description },
+  metadata: { description: channel.description },
   plugins: [
     {
       name,
@@ -223,8 +264,8 @@ filter_for() {
 }' ;;
     .agents/plugins/marketplace.json) printf '%s' '
 {
-  name: .marketplace.name,
-  interface: { displayName: .marketplace.displayName },
+  name: channel.name,
+  interface: { displayName: channel.displayName },
   plugins: [
     {
       name,
@@ -248,9 +289,9 @@ filter_for() {
 }' ;;
     .cursor-plugin/marketplace.json) printf '%s' '
 {
-  name: .marketplace.name,
+  name: channel.name,
   owner: { name: .marketplace.owner.name },
-  metadata: { description: .marketplace.description },
+  metadata: { description: channel.description },
   plugins: [
     {
       name,
@@ -290,7 +331,7 @@ filter_for() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 
-jq -r "$defs $limits" "$source_file" >"$work/problems"
+jq -r --arg channel "$channel" "$defs $limits" "$source_file" >"$work/problems"
 if [ -s "$work/problems" ]; then
   echo "plugin.source.json breaks a limit the formats set:" >&2
   sed 's/^/  /' "$work/problems" >&2
@@ -299,7 +340,7 @@ fi
 
 echo "$files" | while IFS= read -r path; do
   mkdir -p "$work/out/$(dirname "$path")"
-  jq --indent 2 "$defs $(filter_for "$path")" "$source_file" >"$work/out/$path"
+  jq --indent 2 --arg channel "$channel" "$defs $(filter_for "$path")" "$source_file" >"$work/out/$path"
 done
 
 if [ "$mode" = check ]; then
@@ -314,11 +355,11 @@ if [ "$mode" = check ]; then
     fi
   done
   if [ "$drift" -ne 0 ]; then
-    echo "The manifests differ from plugin.source.json." >&2
+    echo "The manifests differ from what plugin.source.json gives for the $channel channel." >&2
     echo "Do not edit generated manifests: change plugin.source.json, then run scripts/build-manifests.sh and commit." >&2
     exit 1
   fi
-  echo "Every manifest is what plugin.source.json gives."
+  echo "Every manifest is what plugin.source.json gives for the $channel channel."
   exit 0
 fi
 

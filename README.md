@@ -47,6 +47,51 @@ You sign in at the install itself. The CLI uses Strongly Cloud,
 
 The plugin tells you once, when a session starts, if the CLI is missing.
 
+## Channels
+
+The Claude Code plugin comes in two release channels. Add the marketplace of
+the one you want; each has its own name, so you can add both and install from
+either.
+
+| Channel | Add it with | Install with | What you get |
+| --- | --- | --- | --- |
+| Latest | `claude plugin marketplace add strongly-ai/strongly-ai-plugin` | `claude plugin install strongly@strongly` | The branch `main`: every change as soon as it lands. The plugin's Claude manifest has no version, so Claude Code takes the version from the commit and updates you on every commit. |
+| Stable | `claude plugin marketplace add strongly-ai/strongly-ai-plugin#stable` | `claude plugin install strongly@strongly-stable` | The branch `stable`: released versions only. Its marketplace is **Strongly Stable** (`strongly-stable`) and its Claude manifest carries the release version, so you update only when a new release is cut. |
+
+The commands at the top of this page add Latest. To move from one channel to
+the other, uninstall the plugin, add the other channel's marketplace and
+install from it.
+
+No release has been cut yet, so the branch `stable` does not exist yet and only
+Latest can be added today.
+
+### Cutting a release
+
+1. On `main`, set `version` in `plugin.source.json` to the new release
+   (semver `MAJOR.MINOR.PATCH`, higher than the last release), run
+   `scripts/build-manifests.sh`, commit and push. CI checks that the version
+   is semver.
+2. Tag that commit `plugin-v` followed by the version and push the tag:
+
+   ```bash
+   git tag plugin-v1.2.0
+   git push origin plugin-v1.2.0
+   ```
+
+The tag starts `.github/workflows/stable-channel.yml`. It fails unless the tag
+is `plugin-vMAJOR.MINOR.PATCH` and `plugin.source.json` at the tag carries that
+version. It writes the stable channel's manifests at the tag
+(`scripts/build-manifests.sh --channel stable`), runs every check CI runs for
+the stable channel, commits the manifests on top of the tag and moves the
+branch `stable` to that commit. `stable` is therefore always the newest release
+plus its manifests; never commit to it by hand. To publish a tag again (for
+example after a failed run), run the workflow by hand from the Actions tab
+with the tag's name.
+
+The other agents' manifests (Codex, GitHub Copilot, Cursor, Antigravity) carry
+the version from `plugin.source.json` on both channels, as their formats
+define it.
+
 ## Codex
 
 ```bash
@@ -131,7 +176,7 @@ The user guide has every tool's steps:
 ## Every agent from one source
 
 `plugin.source.json` holds every fact the manifests state once: the name, the
-version, the display name, the descriptions, the author, the links, the
+version, the display name, each channel's marketplace (`marketplace.channels`), the descriptions, the author, the links, the
 license, the keywords, the icon, the starter prompts, the MCP server
 (`strongly`, remote streamable HTTP at the Strongly address followed by `/mcp`,
 OAuth) and the Strongly address option (`server_url`, default
@@ -152,8 +197,9 @@ Every file in the table is generated: never edit one by hand (JSON carries no
 "generated" comment). Change `plugin.source.json`, then:
 
 ```bash
-scripts/build-manifests.sh           # writes every file in the table
+scripts/build-manifests.sh           # writes every file in the table (latest channel, main)
 scripts/build-manifests.sh --check   # changes nothing; fails when a file differs (CI)
+scripts/build-manifests.sh --channel stable   # the stable channel's files (the stable workflow only)
 ```
 
 The generator also refuses a source that breaks a limit a format sets (for
@@ -184,7 +230,9 @@ scripts/sync-skill.sh --update    # moves skill.lock to the skill's main branch 
 ## Tests
 
 CI runs on every push: `claude plugin validate --strict` on the marketplace and
-the plugin, the skill check (`scripts/sync-skill.sh --check`), the manifest
+the plugin (`scripts/validate-claude.sh`, which on the latest channel lets
+through only the warning that the Claude manifest has no version), the version
+check (semver), the skill check (`scripts/sync-skill.sh --check`), the manifest
 check (`scripts/build-manifests.sh --check`), the SessionStart
 hook's tests (`tests/session-start.test.sh`) and a JSON check.
 
@@ -210,11 +258,12 @@ Files marked (generated) are written by a script and never edited by hand.
 
 ```
 plugin.source.json                       the one source of every manifest
-.claude-plugin/marketplace.json          Claude marketplace "strongly" (generated)
+.claude-plugin/marketplace.json          Claude marketplace "strongly", "strongly-stable" on stable (generated)
 .agents/plugins/marketplace.json         Codex marketplace (generated)
 .cursor-plugin/marketplace.json          Cursor marketplace (generated)
 skill.lock                               the skill commit the plugin ships
-scripts/build-manifests.sh               writes or checks every manifest from plugin.source.json
+scripts/build-manifests.sh               writes or checks every manifest from plugin.source.json, per channel
+scripts/validate-claude.sh               claude plugin validate --strict for a channel
 scripts/sync-skill.sh                    writes or checks the bundled skill
 tests/                                   hook tests
 plugins/strongly/

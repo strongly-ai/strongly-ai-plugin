@@ -41,14 +41,25 @@
     }
   },
   "marketplace": {
-    "name": "strongly",
-    "displayName": "Strongly",
     "owner": {
       "name": "Strongly.AI",
       "url": "https://strongly.ai"
     },
-    "description": "Strongly for AI assistants: build, deploy and run apps, workflows, agents and models on Strongly.",
-    "pluginPath": "plugins/strongly"
+    "pluginPath": "plugins/strongly",
+    "channels": {
+      "latest": {
+        "branch": "main",
+        "name": "strongly",
+        "displayName": "Strongly",
+        "description": "Strongly for AI assistants: build, deploy and run apps, workflows, agents and models on Strongly."
+      },
+      "stable": {
+        "branch": "stable",
+        "name": "strongly-stable",
+        "displayName": "Strongly Stable",
+        "description": "Strongly for AI assistants, Stable channel (released versions only): build, deploy and run apps, workflows, agents and models on Strongly."
+      }
+    }
   },
   "claude": {
     "category": "development",

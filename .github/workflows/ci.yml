@@ -1,9 +1,12 @@
 # .github/workflows/ci.yml
 #
 # Every push and pull request: the marketplaces and the plugin pass
-# `claude plugin validate --strict` (and the plugin directory's checks), the
-# bundled skill is exactly the skill repository's commit in skill.lock, every
-# agent's manifests are exactly what plugin.source.json gives, the
+# `claude plugin validate --strict` (and the plugin directory's checks) for the
+# latest channel, whose Claude plugin.json has no version on purpose
+# (scripts/validate-claude.sh), the bundled skill is exactly the skill
+# repository's commit in skill.lock, plugin.source.json's version is semver
+# MAJOR.MINOR.PATCH and every agent's manifests are exactly what it gives for
+# the latest channel (main), the
 # SessionStart hook answers correctly in every state, and every JSON file
 # parses. The eval suite (plugins/strongly/evals) calls a model, so it runs by
 # hand before a release: see README.md.
@@ -29,10 +32,8 @@ jobs:
       # changes what passes; moving it is a commit like any other.
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code@"$(cat .claude-code-version)"
-      - name: Validate the Claude marketplace
-        run: claude plugin validate --strict .
-      - name: Validate the plugin
-        run: claude plugin validate --strict --profile directory plugins/strongly
+      - name: Validate the Claude marketplace and the plugin (latest channel)
+        run: sh scripts/validate-claude.sh --channel latest
 
   skill:
     runs-on: ubuntu-latest
@@ -45,8 +46,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Every agent's manifests are what plugin.source.json gives
-        run: sh scripts/build-manifests.sh --check
+      - name: The version is semver and every agent's manifests are what plugin.source.json gives (latest channel)
+        run: sh scripts/build-manifests.sh --check --channel latest
 
   hook:
     runs-on: ubuntu-latest

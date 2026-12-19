@@ -44,11 +44,9 @@ jobs:
       - name: Install Claude Code
         if: steps.diff.outputs.changed == 'true'
         run: npm install -g @anthropic-ai/claude-code@"$(cat .claude-code-version)"
-      - name: Validate the marketplace and the plugin
+      - name: Validate the marketplace and the plugin (latest channel)
         if: steps.diff.outputs.changed == 'true'
-        run: |
-          claude plugin validate --strict .
-          claude plugin validate --strict --profile directory plugins/strongly
+        run: sh scripts/validate-claude.sh --channel latest
       - name: The copy is exactly the commit in skill.lock
         if: steps.diff.outputs.changed == 'true'
         run: sh scripts/sync-skill.sh --check
