@@ -62,6 +62,7 @@ strongly setup cursor        # Cursor
 strongly setup vscode        # VS Code (GitHub Copilot agent mode)
 strongly setup windsurf      # Windsurf (Devin Desktop)
 strongly setup antigravity   # Google Antigravity
+strongly setup gemini        # Gemini CLI
 ```
 
 Two flags change what `setup` writes:
@@ -102,7 +103,11 @@ Antigravity signs you in with OAuth the first time.
 - **claude.ai:** add a custom connector with the URL
   `https://cloud.strongly.ai/mcp` (or your company's address followed by
   `/mcp`).
-- **ChatGPT:** install the Strongly plugin from the plugin directory.
+- **ChatGPT:** in developer mode, create a connector with the same URL and
+  OAuth sign-in.
+
+The user guide has every tool's steps:
+[docs.strongly.ai/docs/ai-tools](https://docs.strongly.ai/docs/ai-tools).
 
 ## The skill
 

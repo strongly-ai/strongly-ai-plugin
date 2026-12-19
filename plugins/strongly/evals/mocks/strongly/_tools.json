@@ -36,82 +36,454 @@
       "annotations": { "title": "Ask STAN", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
     },
     {
-      "name": "list_projects",
-      "description": "List projects with optional search, status, category, and tag filters. Supports pagination. Each project is a summary: _id, name, description, status, owner, icon, category, tags, visibility, filesystemType, volumeId, createdAt, updatedAt. Use get_project for the full record (readme, collaborators, filesystem config).",
-      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search projects by name or description" }, "status": { "type": "string", "description": "Only projects with this status; every project when left out" }, "category": { "type": "string", "description": "Only projects of this category; every category when left out" }, "tag": { "type": "string", "description": "Filter by tag name" }, "limit": { "type": "number", "description": "Max number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } } },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "name": "search_docs",
+      "title": "Search the documentation",
+      "description": "Search the platform's documentation (https://docs.strongly.ai) for how to do something or what a setting means (\"set an app's health check path\", \"schedule a workflow\", \"what is a project volume\"). Answers the best-matching sections, best first: the page, the section, its link and the passage. Answer from the passage and give the link; for the platform's tools themselves, use search_tools.",
+      "inputSchema": { "type": "object", "properties": { "query": { "type": "string", "description": "What you want to know, in words" } }, "required": ["query"], "additionalProperties": false },
+      "annotations": { "title": "Search the documentation", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true }
     },
     {
-      "name": "list_apps",
-      "description": "List apps with optional search, status, and runtime environment filters. Returns paginated results. Each app is a summary: _id, name, displayName, description, status, owner, url, instances, cpu, memory, disk, tags, marketplace, marketplaceAppName, homeAppEnabled, createdAt, updatedAt, and waiting ({ reason, detail }) while it waits for a machine to start on. Use get_app for the full app (build, deployment, auth, permissions, services, environment variables).",
-      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search apps by name or description" }, "status": { "type": "string", "description": "Only apps with this status" }, "environmentId": { "type": "string", "description": "Only apps on this runtime environment" }, "limit": { "type": "number", "description": "Max results (default 20)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } } },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "name": "build_workflow",
+      "title": "Build workflow",
+      "description": "PREFERRED for building a NEW workflow: create the COMPLETE graph in ONE call instead of create_workflow + repeated add_node/connect_nodes/set_input_mapping. Provide every node (id, type, label, config, inputMappings) and every connection (source, target, sourcePort, targetPort). Loop body edges use sourcePort=\"continue\". Returns the new workflow, with its _id and its nodes. Then call check_workflow_structure and execute_workflow to verify. Use add_node/connect_nodes only to EDIT an existing workflow.\n\nCANONICAL EXAMPLE (webhook -> loop over records -> LLM per record -> write postgres):\n{\"name\":\"Enrich records\",\"nodes\":[{\"id\":\"in\",\"type\":\"webhook\"},{\"id\":\"loop\",\"type\":\"loop\",\"inputMappings\":{\"items\":\"data.body.records\"}},{\"id\":\"llm\",\"type\":\"llm\",\"config\":{\"model\":\"<id from list_ai_models>\",\"prompt\":\"Summarize: {{item}}\"}},{\"id\":\"acc\",\"type\":\"merge\",\"inputMappings\":{\"data\":\"data\"}},{\"id\":\"db\",\"type\":\"postgresql\",\"category\":\"destinations\",\"config\":{\"table\":\"summaries\"},\"inputMappings\":{\"data\":\"data\"}}],\"connections\":[{\"source\":\"in\",\"target\":\"loop\"},{\"source\":\"loop\",\"target\":\"llm\",\"sourcePort\":\"continue\"},{\"source\":\"llm\",\"target\":\"acc\"},{\"source\":\"acc\",\"target\":\"db\"}]}\nNote: the loop BODY hangs off sourcePort \"continue\" (a map body off \"output\"), and the body ends in a Loop Accumulator (merge): the loop returns implicitly at the first merge its body reaches (only a merge ends a loop; aggregate, data-aggregator, consensus and priority-queue are steps, placed after it), so never wire the loop or map itself to the merge; the db node needed category \"destinations\" because postgresql also exists as a source; every node is configured in this one call.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "Workflow name" },
+          "workflowType": { "type": "string", "description": "\"batch\" (default) or \"streaming\"" },
+          "description": { "type": "string", "description": "What the workflow does" },
+          "nodes": { "type": "array", "description": "All nodes: [{id, type, label?, config?, inputMappings?, category?, nodeVersion?}]. nodeVersion pins a published version of the node (older ones included; an unpublished one is refused (400), naming the published versions); omitted, the node takes the catalog's latest. id is your own reference used in connections. config holds the node configuration (e.g. code node {language:\"python\", code:\"...\"}); inputMappings maps inputs (e.g. {items:\"data.body.records\"} on a loop). category: REQUIRED when a type exists as both a source and a destination (postgresql/mysql/mongodb/s3/...) - set \"sources\" to read or \"destinations\" to write, else the build is rejected as ambiguous.", "items": { "type": "object" } },
+          "connections": { "type": "array", "description": "All edges: [{source, target, sourcePort?, targetPort?}] referencing node ids. sourcePort is one of the declared outputs of the source node (get_node_schema), default \"output\": \"continue\" for a loop body, \"output\" for a map body (the body ends in a Loop Accumulator (merge), where the loop returns implicitly: nothing is wired from the \"completed\" port of a loop or map), \"if\"/\"else\" from a conditional, \"case_<n>\"/\"default\" from a switch-case; targetPort defaults \"input\".", "items": { "type": "object" } }
+        },
+        "required": ["name", "nodes"]
+      },
+      "annotations": { "title": "Build workflow", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }
+    },
+    {
+      "name": "cancel_execution",
+      "title": "Cancel execution",
+      "description": "Cancel a workflow execution. Works for any non-terminal status (queued|running|pending): its pods are deleted and it ends cancelled. Answers the execution as get_execution shows it: cancelled, or as it ended when it had already finished (cancel is idempotent).",
+      "inputSchema": { "type": "object", "properties": { "executionId": { "type": "string", "description": "Execution ID" } }, "required": ["executionId"] },
+      "annotations": { "title": "Cancel execution", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "chat_with_agent",
+      "title": "Chat with agent",
+      "description": "Send a message to a running agent on a given thread. Streams the agent's response as Server-Sent Events. The agent must already be running (start it first). A thread runs one message at a time: a message sent while a run of the thread is under way waits for it (event thread.run.queued, the stream kept open) and runs once it has ended, with that run's question and answer in the thread. A client that shows its user a Confirm / Cancel for deletes and sends passes interactive: true in the body: the run then pauses before a tool that declares it deletes or sends (event thread.run.confirmation_required) until approve_agent_run or cancel_agent_run; without it the run never waits, under the agent's rules.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agentId": { "type": "string", "description": "Agent workflow ID" },
+          "message": { "type": "string", "description": "User message to send to the agent (or messageId)" },
+          "messageId": { "type": "string", "description": "Instead of message: the id of a user message already added to the thread (add_agent_thread_message), the thread's latest user message. The run answers it and keeps no second copy, so a question added first stays on the thread even when the run cannot start. thread.run.created names it as message_id." },
+          "id": { "type": "string", "description": "ID of the conversation thread to post the message into (create_agent_thread)" },
+          "context": { "type": "string", "description": "What the caller gives with the message (facts about the user, the page they are on). The agent gets it in this run's prompt; its skills, memories, rules and tools are chosen on the message alone, and the thread keeps only the message. Send it on every message it applies to." },
+          "interactive": { "type": "boolean", "description": "true when the caller shows its user a Confirm / Cancel for deletes and sends: the run then waits for it before such a tool" },
+          "subjectId": { "type": "string", "description": "An app's own id for whom the message is about (1 to 200 letters, digits and _ . : -), kept as metadata.subjectId on the question and the answer: delete_app_agent_subject deletes every message tagged with it on the app's agents" },
+          "responseFormat": { "type": "object", "description": "How this run answers, whatever the agent's own format: \"text\", \"json_object\", or { type: \"json_schema\", schema: {...}, name?, strict? }. A run answered in JSON carries the parsed answer as json on thread.message.completed, and fails (thread.run.failed) when its answer is not JSON or breaks the schema." }
+        },
+        "required": ["agentId", "id"]
+      },
+      "annotations": { "title": "Chat with agent", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
+    },
+    {
+      "name": "create_agent",
+      "title": "Create agent",
+      "description": "Create a brand-new agent from Agent Builder input (a template from get_agent_template, or your own). Auto-provisions required add-ons, builds the brain workflow, and seeds Library scoped to the new agent. The agent is created in DRAFT (no pod yet) - to bring it LIVE and chat with it, call start_agent next (NOT redeploy_agent, which only restarts an already-running agent). Its size (cpu, memory, disk, useSpot, spotFallback, as an app's) is 1 vCPU, 1 GB memory, no disk limit, on-demand capacity unless set; the size is the whole pod and is used as given.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "Agent display name. Must be unique per user." },
+          "description": { "type": "string", "description": "What the agent is for, shown in the agent list and on its Overview. None when omitted; change it later with update_agent." },
+          "personality": { "type": "string", "description": "Short paragraph describing the agent's voice/tone/style. Stored inline on the brain. Defaults to the platform DEFAULT_PERSONALITY." },
+          "operatingPromptId": { "type": "string", "description": "ID of a row in the Library `prompts` collection holding the operating prompt body: one of yours or shared with you. Left out, you get your own copy of the operatingPromptName text, else of the default operating prompt, in your Library, and the agent uses it." },
+          "operatingPromptName": { "type": "string", "description": "Name of an operating prompt the platform ships (a reference agent's, e.g. Iris/Atlas/Sage/Aria, or Default Operating Prompt): with no operatingPromptId you get your own copy of it in your Library. Templates set it." },
+          "referenceKey": { "type": "string", "description": "Reference/template key (e.g. \"atlas\"). When the template declares required workflows, they are deployed + attached as callable tools at setup." },
+          "aiModelId": { "type": "string", "description": "AI Gateway model _id that resolves the brain's AI_MODEL_ID template variable. ALWAYS pass a real model _id (resolve one with list_models) when building programmatically: if omitted, the brain keeps the literal {{AI_MODEL_ID}} placeholder and start_agent will REJECT it with a 422 unresolved-model-placeholder (the agent cannot run without a model). Omitting is only valid for the interactive Agent Builder, where a human picks the model in the workflow builder afterward." },
+          "responseFormat": { "type": "object", "description": "How every answer of the agent is formed: 'text' (default), 'json_object' (valid JSON), or { type: 'json_schema', schema: {...}, name?, strict? } (JSON that follows the schema: the parsed answer is the json of thread.message.completed, and a run whose answer breaks it fails saying where)." },
+          "fallbackModelIds": { "type": "array", "description": "Ordered list of fallback model _ids — promoted by the runtime if the primary is unhealthy. Defaults to empty.", "items": { "type": "string" } },
+          "contextPolicy": { "type": "object", "description": "Context management policy: { kind: window|summarise|hierarchical, keepRecent: number, tokenBudget?: number }. History past the budget: window drops the oldest whole turns (no summary; the latest turn is never cut), summarise keeps one running summary plus the recent turns verbatim, hierarchical keeps the recent turns verbatim, a summarised middle and titles-only deep history. tokenBudget caps each request to the model: the agent's system prompt, its tool definitions (refused with the sizes when those two alone exceed it; a tool is never dropped), the summary or titles carried for older history, the kept history and the new message. keepRecent is how many recent turns (a user message and every reply to it) stay verbatim while they fit the budget. Leave tokenBudget out to use 70% of the model's context window (the default); set it only to cap the agent lower, never above the model's window. The model must have a context window recorded in AI Gateway. Defaults to kind window, keepRecent 20, no tokenBudget." },
+          "sessionPolicy": { "type": "object", "description": "Session lifecycle policy: { idleTimeoutSeconds, maxSessionDurationSeconds, maxConcurrentSessionsPerUser, autoArchiveAfterDays, allowPerSessionModelOverride }." },
+          "encryptConversations": { "type": "boolean", "description": "Encrypt conversations and memory: each person's threads, memory, tasks and files are encrypted with their own key and readable only by them (not the owner or admins). Fixed at creation. Default false." },
+          "stanAware": { "type": "boolean", "description": "Recommend STAN for things this agent can't do: when a request needs a tool or integration the agent does not have, it tells the person to work with STAN to add it. Default false: the agent says plainly what it can't do and never mentions STAN (right for an agent whose users are not the platform's builders). Change it with update_agent_config." },
+          "timezone": { "type": "string", "description": "The agent's IANA time zone, e.g. \"America/Chicago\". Leave out for the default: UTC. Timestamps are stored in UTC; the agent runs in this zone: its prompt's current time, the local due times it is given (dueLocal), its recurring tasks and its heartbeat cron. Change it later with update_agent." },
+          "heartbeat": { "type": "object", "description": "Autonomous heartbeat config: { enabled: boolean, cron: string (5-field) }, the cron running in the agent's timezone. Written onto the agent node as heartbeatEnabled/heartbeatCron; the runtime wakes on the cron and runs any DUE tasks. Pair with a recurring task on the same cron (e.g. Dan runs a daily 8am briefing)." },
+          "connectors": { "type": "array", "description": "Connector tile selections. Each item: {tileId, nodeType?, addOnType?, label, category, config?}", "items": { "type": "string" } },
+          "training": { "type": "object", "description": "Library seed bundles: {memory[], rules[], skills[], tasks[]}" },
+          "sharedLinkedIds": { "type": "array", "description": "Pool/Imprint ids the agent ALSO reads from besides its own (e.g. install Imprints at creation). Each is a pool you may use (a linkedIds value); the agent recalls memory/skills from these pools.", "items": { "type": "string" } },
+          "builtInTools": { "type": "object", "description": "Capability toggles for built-in Library tool families: { disabled?: string[], readOnlyFamilies?: string[] } with family names from memory|rules|skills|tasks|prompts|artifacts|preferences|computer|code_execution. readOnlyFamilies lists enabled families the agent may only read (supported: skills - it reads and follows skills and never creates, changes, deletes or restores one). Omit for the new-agent default (ALL families disabled); pass { disabled: [] } for a fully-enabled agent. An agent is given tasks only with tasks enabled (training.tasks, create_task). Definitions that specify it are preserved verbatim." },
+          "allowedFeatures": { "type": "array", "description": "What the agent may do: the features that create or control platform resources it is granted (projects, workspaces, apps, addons, datasources, deployments, workflows, models, jobs, sharing, stan). Every feature when omitted: the agent is unrestricted (it may do whatever its owner may) until restricted with a shorter list.", "items": { "type": "string" } },
+          "workspace": { "type": "object", "description": "Workspace primitive (the Workspace tile): { config: { environmentType?: 'jupyter'|'vscode', cpu?, memory?, disk?, gpu? } }. When present, the agent gets a persistent project workspace it can execute code in - PROVISIONED and started when the agent is DEPLOYED (start_agent), stopped when the agent is stopped. Also enable the code_execution family via builtInTools." },
+          "cpu": { "type": "string", "description": "CPU cores the agent runs at, as an app's: e.g. \"0.5\", \"2\" or \"500m\"" },
+          "memory": { "type": "string", "description": "Memory the agent runs at, as an app's: e.g. \"1GB\" or \"512MB\"" },
+          "disk": { "type": "string", "description": "Disk the agent runs with, e.g. \"10GB\". Leave out for the default: no disk limit" },
+          "useSpot": { "type": "boolean", "description": "Run on spot capacity (cheaper, can be reclaimed: the agent restarts on a new node)" },
+          "spotFallback": { "type": "boolean", "description": "With useSpot: fall back to on-demand when no spot capacity is available (default true); false waits for spot" }
+        },
+        "required": ["name"]
+      },
+      "annotations": { "title": "Create agent", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }
+    },
+    {
+      "name": "create_app",
+      "title": "Create app",
+      "description": "Create a new app and start building it from its source. Returns the app id and the build. Build from a volume (bundleSourceType \"volume\": the code a workspace synced) or a GitHub repository (bundleSourceType \"github\"); poll get_app_build_status until the build has completed, then deploy_app. An app has no default size: set environmentId (it runs at that environment's size) or cpu and memory (disk optional); deploy_app refuses an app with neither.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "App name" },
+          "description": { "type": "string", "description": "App description" },
+          "displayName": { "type": "string", "description": "Display name shown in the UI" },
+          "bundleSourceType": { "type": "string", "description": "Where the app is built from, besides an uploaded archive (POST /apps/import). 'volume': a folder of a volume's code as last synced; the usual path for an app built in a workspace (sync_workspace commits and pushes the code of every volume the workspace mounts, then build from that volume). 'github': a repository branch cloned with one of the user's GitHub SSH keys (list_github_ssh_keys). Omit for an app with no code yet (upload it later with upload_app_version).", "enum": ["volume", "github"] },
+          "bundleSource": { "type": "object", "description": "For \"volume\": { volumeId (list_volumes), folderPath (optional folder of the volume's code holding strongly.manifest.yaml; omit for the whole code) }. For \"github\": { repoUrl (SSH form, git@github.com:owner/repo.git), branch, sshKeyId (list_github_ssh_keys), subdirectory (optional) }." },
+          "instances": { "type": "number", "description": "Number of replicas" },
+          "memory": { "type": "string", "description": "Memory the app runs at, e.g. \"1GB\" or \"512MB\" (required with cpu unless environmentId is set)" },
+          "cpu": { "type": "string", "description": "CPU cores the app runs at, e.g. \"0.5\", \"2\" or \"500m\" (required with memory unless environmentId is set)" },
+          "disk": { "type": "string", "description": "Disk, e.g. \"10GB\" (optional)" },
+          "gpu": { "type": "string", "description": "GPU allocation (omit for none)" },
+          "useSpot": { "type": "boolean", "description": "Run on spot capacity (cheaper, can be reclaimed: the app restarts on a new node). Default false." },
+          "spotFallback": { "type": "boolean", "description": "With useSpot: fall back to on-demand when no spot capacity is available (default true); false waits for spot." },
+          "environmentId": { "type": "string", "description": "Runtime environment id (see workspace/environment tools)" },
+          "environmentVariables": { "type": "object", "description": "Environment variables for the app; each name is letters, digits, _, - or . and does not start with a digit (see set_app_env)" },
+          "addons": { "type": "array", "description": "Addon ids to connect (credentials injected as env vars)", "items": { "type": "string" } },
+          "dataSources": { "type": "array", "description": "Datasource ids to connect", "items": { "type": "string" } },
+          "aiModels": { "type": "array", "description": "AI model ids to connect", "items": { "type": "string" } },
+          "workflows": { "type": "array", "description": "Deployed workflow ids to connect, surfaced to the app via STRONGLY_SERVICES.services.workflows so the app can trigger them (use list_workflows to find ids).", "items": { "type": "string" } },
+          "volumes": { "type": "array", "description": "Volume ids the app mounts at /volumes/<scope>/<name> (a project volume the owner has not shared under local; every shared volume, the owner's own included, under shared): code/ read-only, data/ at its latest data, read and write, its writes saved to the volume as they happen. Needs disk set. Each must be a volume the app owner may use.", "items": { "type": "string" } },
+          "tags": { "type": "array", "description": "Tags for the app", "items": { "type": "string" } }
+        },
+        "required": ["name"]
+      },
+      "annotations": { "title": "Create app", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }
+    },
+    {
+      "name": "create_workflow",
+      "title": "Create workflow",
+      "description": "Create a new workflow. Returns the new workflow (its _id is the workflow id).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "Workflow name" },
+          "description": { "type": "string", "description": "Workflow description" },
+          "status": { "type": "string", "description": "Initial status (default: draft)" },
+          "workflowType": { "type": "string", "description": "Workflow execution mode: \"batch\" (default) or \"streaming\"" },
+          "tags": { "type": "array", "description": "Tags for the workflow", "items": { "type": "string" } },
+          "environmentVariables": { "type": "object", "description": "The workflow's own environment variables { NAME: \"value\" } (string values), given to the code its author supplies (custom nodes, the code node). A name the platform sets in the sandbox (PATH, HOME, PYTHONPATH, WORKFLOW_ID, EXECUTION_ID, ...) or STRONGLY_API_KEY is refused. A batch workflow only." }
+        },
+        "required": ["name"]
+      },
+      "annotations": { "title": "Create workflow", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }
+    },
+    {
+      "name": "create_workspace",
+      "title": "Create workspace",
+      "description": "Create a new workspace. Full parity with the Create Workspace UI: choose the IDE (environmentType), size it (environmentId or customResources + workspaceVolumeSize), attach services (data sources / add-ons / AI models / workflows), env vars, coding assistants, a code session, and optionally a distributed compute cluster. The workspace is created stopped (Launch Workspace in the UI creates it and then starts it): call start_workspace to launch it, then poll get_workspace until status is running (or error).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "Workspace name" },
+          "description": { "type": "string", "description": "Workspace description" },
+          "environmentType": { "type": "string", "description": "The IDE the workspace opens, one of EXACTLY: \"jupyter\" (Jupyter Lab), \"vscode\" (VS Code server), \"rstudio\" (RStudio Server for R), or \"custom\" (bring your own web IDE - the selected environment image runs its own IDE on customPort). Any other value is rejected. This is INDEPENDENT of hardware sizing (environmentId or customResources)." },
+          "projectId": { "type": "string", "description": "Optional: the project (from list_projects) the workspace belongs to. Its project volume mounts at /volumes/local/<name>/{code,data} (code is a git clone you edit and Sync; data is the versioned data), and the shared volumes chosen in sharedVolumeIds under /volumes/shared/<name>. Omit and a project is created from the workspace name." },
+          "sharedVolumeIds": { "type": "array", "description": "Optional: Shared volumes are mounted only when chosen: ids of shared volumes (from list_available_shared_volumes: volumes created as shared that the owner owns, was granted or that are shared to all users) to mount at /volumes/shared/<name> (code read-only). None unless listed; the project's own volume always mounts. Another project's volume is never mounted (a project volume is used only in its project). A volume the owner may not mount (another project's volume, not shared with them, or deleted) is refused with 400, by name; one taken away later is dropped from the list.", "items": { "type": "string" } },
+          "environmentId": { "type": "string", "description": "Optional: id of a saved environment (from list_environments) supplying the container IMAGE + hardware sizing. For environmentType \"custom\" or \"rstudio\" you typically select an environment image here (e.g. a rocker/rstudio-based image). Omit it and set customResources instead; one of the two is required (there is no default size)." },
+          "environmentVersion": { "type": "number", "description": "Optional: pin a specific version of the selected environment (from its version history). Omit for the latest version." },
+          "customResources": { "type": "object", "description": "Hardware sizing when you are NOT using a saved environmentId: { cpu, memory, disk, gpu?, gpuType? } e.g. { cpu: \"2\", memory: \"8GB\", disk: \"20GB\", gpu: \"0\" }. NOTE: \"disk\" here is the container EPHEMERAL/scratch disk, NOT the persistent volume - use workspaceVolumeSize for persistent code/artifacts. Required when environmentId is not set: the workspace runs at exactly this size and none is assumed. At least 0.1 CPU and 128MB of memory." },
+          "workspaceVolumeSize": { "type": "string", "description": "Optional: size of the PERSISTENT /workspace scratch volume (virtual environments, caches, scratch files), kept across stop/start and deleted with the workspace (e.g. \"40GB\"). The project's code and data are not here: they live in its volume at /volumes/local/<name>/{code,data}. Distinct from customResources.disk (ephemeral scratch). Whole GB; default \"20GB\". It can be grown later with update_workspace (never shrunk)." },
+          "useSpot": { "type": "boolean", "description": "Optional: run the workspace on spot capacity (cheaper, can be reclaimed: the workspace restarts on a new node; volumes are kept). Default false." },
+          "spotFallback": { "type": "boolean", "description": "With useSpot: fall back to on-demand when no spot capacity is available (default true); false waits for spot." },
+          "customPort": { "type": "number", "description": "Custom IDE only (environmentType \"custom\"): the port the environment image serves its IDE on inside the container. Default 8888. The platform proxies to this port." },
+          "proxyHeaders": { "type": "array", "description": "Custom IDE only: extra request headers the proxy forwards to your IDE, for a reverse-proxy-sensitive IDE that needs a header to generate correct links behind the subpath proxy. Array of { name, value }; values may use ${BASE_PATH} / ${ORIGIN} / ${PATH} / ${REQUEST_URI} placeholders, substituted per request. (Cookies your IDE sets are relayed automatically.)", "items": { "type": "string" } },
+          "environmentVariables": { "type": "object", "description": "Optional: key-value env vars injected into the workspace container (e.g. { DATA_PATH: \"/volumes/local/my-project/data\", EPOCHS: \"10\" }) for non-secret config the training/notebook code reads. Its own only: a name the platform sets in a workspace (WORKSPACE_ID, STRONGLY_SERVICES, STRONGLY_API_URL and the rest) or STRONGLY_API_KEY is refused." },
+          "dataSources": { "type": "array", "description": "Optional (Services): ids of data sources (from list_data_sources) to wire INTO the workspace so code can read from them. Delivered in STRONGLY_SERVICES.", "items": { "type": "string" } },
+          "addons": { "type": "array", "description": "Optional (Services): ids of addons (from list_addons) to attach to the workspace (e.g. a Postgres/Redis addon). Injected via STRONGLY_SERVICES, built from the services selected here by the generator an app's uses.", "items": { "type": "string" } },
+          "aiGateways": { "type": "array", "description": "Optional (Services): ids of AI models / gateways (from list_ai_models) to make available inside the workspace. Injected via STRONGLY_SERVICES, which holds only what is selected: none selected = no AI models.", "items": { "type": "string" } },
+          "workflows": { "type": "array", "description": "Optional (Services): ids of deployed workflows with a REST API or webhook trigger (from list_workflows) to make available inside the workspace. Injected via STRONGLY_SERVICES; one that is not deployed refuses the start, with why.", "items": { "type": "string" } },
+          "mlModels": { "type": "array", "description": "Optional (Services): ids of deployed model registry (ML) models to call from the workspace. Injected via STRONGLY_SERVICES.", "items": { "type": "string" } },
+          "featureStores": { "type": "array", "description": "Optional (Services): ids of feature stores to make available inside the workspace. Injected via STRONGLY_SERVICES.", "items": { "type": "string" } },
+          "agents": { "type": "array", "description": "Optional (Services): ids of agents (deployed streaming workflows) to make available inside the workspace. Injected via STRONGLY_SERVICES.", "items": { "type": "string" } },
+          "codingAssistants": { "type": "array", "description": "Optional: the coding assistant to install at startup, at most one of \"claude-code\", \"codex\", \"opencode\" (CLIs, Jupyter Lab and VS Code; the user signs in to each) or \"cline\" (a VS Code extension, VS Code only, set up to call the owner's AI Gateway models: it is refused with 400 for another IDE). Not available for RStudio/Custom IDE (which run their own IDE).", "items": { "type": "string" } },
+          "skillIds": { "type": "array", "description": "Optional: ids of Skill Library skills (from list_skills) to install at each start, with the Strongly skill, for every coding assistant (chosen or not). Jupyter Lab and VS Code only; a skill the owner cannot read is refused with 400.", "items": { "type": "string" } },
+          "assistantModelId": { "type": "string", "description": "With codingAssistants [\"cline\"] (required then; refused otherwise): the id of the AI Gateway chat model Cline calls (from list_ai_models, one the user may use). Cline calls it through the AI Gateway as the workspace owner; no key is stored. The user can switch to another of their models in Cline." },
+          "codeSessionEnabled": { "type": "boolean", "description": "Optional: when true, injects a PTY sidecar so an agent (e.g. Claude Code) can drive a terminal in the workspace." },
+          "cluster": { "type": "object", "description": "Optional: attach an interactive distributed-compute cluster (Ray, Dask, or Spark), reachable from the notebook and sized by you. Shape: { engine: \"ray\"|\"dask\"|\"spark\", coordinator: { cpu, memory }, worker: { cpu, memory, gpu?, gpuType? }, workers: number, autoscale?: { enabled: boolean, maxWorkers: number }, engineOptions?: the advanced settings of the chosen engine, unset = the engine default. Ray: { metricsDashboards?: boolean, idleTimeoutSeconds?: 30-3600 (autoscale), upscalingMode?: \"Default\"|\"Aggressive\"|\"Conservative\" (autoscale), objectStoreMemoryGb?: number (at most 60% of worker memory) }. Dask: { threadsPerWorker?: 1-64, spillFraction?: 0.5-0.95 }. Spark: { idleTimeoutSeconds?: 30-3600 (autoscale), shufflePartitions?: 1-10000, sparkConf?: [{ name: \"spark.<name>\", value: \"...\" }] (sizing, scaling and UI settings belong to the platform and are refused) }. A setting the engine does not offer, or a value out of range, is refused with the reason }. e.g. { engine: \"ray\", coordinator: { cpu: \"2\", memory: \"4GB\" }, worker: { cpu: \"2\", memory: \"4GB\" }, workers: 2, engineOptions: { metricsDashboards: true } }. The connect string + dashboard are injected into STRONGLY_SERVICES.cluster; the cluster is provisioned on deploy, DELETED on stop (no idle cost), recreated on start, and removed with the workspace. Omit for no cluster." }
+        },
+        "required": ["name", "description", "environmentType"]
+      },
+      "annotations": { "title": "Create workspace", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }
+    },
+    {
+      "name": "deploy_app",
+      "title": "Deploy app",
+      "description": "Deploy an app to Kubernetes (builds the Docker image, creates deployment + service) at exactly its size: its environment's size, or the cpu and memory set on it. An app with neither is refused with what is missing (set it with update_app). VERIFY FIRST: confirm the build passes (check_code_diagnostics pass:true for a code-session app) before deploying - an unverified deploy that goes \"green\" but is broken is the most common failure. After deploying, poll get_app_status until rollout.status is complete (the new version is fully rolled out) or failed, and confirm health before claiming success. status alone is the serving state: an update that fails leaves the app running its previous version, so status stays running. rollout.status failed: rollout.reason says why (the crash with its exit code and last output, the image that cannot be downloaded, or the health check never answered), rollout.version is the version that failed, rollout.rolledBackTo the version still serving and rollout.logTail the last log lines of the crashed run; fix the app and deploy again.",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" } }, "required": ["appId"] },
+      "annotations": { "title": "Deploy app", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
+    },
+    {
+      "name": "deploy_app_version",
+      "title": "Deploy app version",
+      "description": "Roll an app back to one of its versions (list_app_versions): that version's image and settings (environment, size, instances, capacity, autoscaling, volumes, services, environment variables) are deployed again as a NEW current version naming it (rolledBackFrom), with no downtime. Its settings are checked as an edit is (a service the owner can no longer use refuses it, by name); governance applies as to a deploy. The settings it changes are recorded in the app's activity. Confirm with the user first. Returns the new current version; poll get_app_status until rollout.status is complete or failed (failed: rollout.reason says why and rollout.rolledBackTo the version still serving).",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "id": { "type": "string", "description": "The version to roll back to" } }, "required": ["appId", "id"] },
+      "annotations": { "title": "Deploy app version", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
+    },
+    {
+      "name": "execute_workflow",
+      "title": "Execute workflow",
+      "description": "Run a draft workflow with sample inputs, on your worker pool. Runs are for drafts: a deployed workflow runs only when its triggers fire (webhook, schedule, form, event...), so running one is refused (409) until it is undeployed. Answers at once with {executionId, status}; the run's result is read from its state with get_execution_status(executionId) (in STAN this tool returns once the run has ended, with every node's complete output: verify the outputs are correct and non-empty). To be told when a run ends (a run-completed webhook), create a workflow alert rule on the workflow (create_workflow_alert_rule, condition execution_completed and/or execution_failed, channel webhook): it POSTs {alert: {condition, workflowId, executionId, details: {status, durationMs, error}}} when the run ends. A run past the runs the workflow takes at once is answered 429 concurrency-limit (inFlight lists the runs holding its places; a run frees its place as soon as its last step completes): retry after one ends. If the result includes an `invocation` block (the workflow has a trigger, e.g. a webhook), you MUST relay it to the user in your final answer: the URL, the auth mode(s), and the exact signing header, so they know how to call the workflow. A run that needs a secret for this run only (a password, an archive's passwords) is started by request_credentials (kind run-secret), never by this tool: the user enters the value in a secure form and the run starts with it.",
+      "inputSchema": { "type": "object", "properties": { "workflowId": { "type": "string", "description": "Workflow ID" }, "triggerInputs": { "type": "object", "description": "Sample input for the trigger node, matching the trigger payload shape (a webhook nests it under data.body)" } }, "required": ["workflowId"] },
+      "annotations": { "title": "Execute workflow", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
+    },
+    {
+      "name": "get_agent",
+      "title": "Get agent",
+      "description": "Get detailed agent information including live status, config, and nodes. timezone: its IANA time zone (update_agent sets it). Its size and capacity, as an app's: cpu, memory, disk (null: no disk limit), useSpot, spotFallback (update_agent sets them). waiting ({ reason, detail }) is there while its worker waits for a machine to start on. attachments lists the tool workflows and add-ons attached to it and the data sources its nodes use (dataSources: _id, name, type). While it runs, liveState.stats.totalRuns and lastRunAt are its runs on record and when the newest began.",
+      "inputSchema": { "type": "object", "properties": { "agentId": { "type": "string", "description": "Agent workflow ID" } }, "required": ["agentId"] },
+      "annotations": { "title": "Get agent", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_agent_logs",
+      "title": "Get agent logs",
+      "description": "Get recent pod log lines for an agent. Useful for debugging agent runtime issues.",
+      "inputSchema": { "type": "object", "properties": { "agentId": { "type": "string", "description": "Agent workflow ID or pod ID" }, "lines": { "type": "number", "description": "Number of log lines to return (max 2000)" }, "container": { "type": "string", "description": "Container name (optional; defaults to the agent worker container)" } }, "required": ["agentId"] },
+      "annotations": { "title": "Get agent logs", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_agent_status",
+      "title": "Get agent status",
+      "description": "Get the current status of an agent pod. status is starting, running, stopping, stopped or error. Once the pod is up the endpoint asks its live /health: a ready agent reports status running with healthy true; running with healthy not yet true is the short time before its first health check succeeds.",
+      "inputSchema": { "type": "object", "properties": { "agentId": { "type": "string", "description": "Agent workflow ID or pod ID" } }, "required": ["agentId"] },
+      "annotations": { "title": "Get agent status", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
       "name": "get_app",
-      "description": "Get full details of a specific app (its build without log lines: get_app_build_logs reads them): address, status, deployment info, configuration, permissions. rollout is how its latest deploy ended (in-progress, complete, or failed with reason, version and rolledBackTo; see get_app_status) and deployError why it did not complete.",
+      "title": "Get app",
+      "description": "Get full details of a specific app (its build without log lines: get_app_build_logs reads them): address (where it is served, to a browser and to a client with an API key: https://<slug>.<apps domain>/ (the app at the root of its own host) on a platform with an apps domain, where the dashboard's host serves no browser or API-key client, else <platform>/api/proxy/<appId>/; a workload inside the platform, a job, workspace, workflow node, agent or app, calls it at the dashboard's in-cluster /api/proxy/<appId>/ in every mode), status, deployment info, configuration, permissions, Home App, and its branded sign-in settings (auth, with the public page URLs; never the logo: hasLogo and logoSha256, the SHA-256 hex of the stored logo data URL). rollout is how its latest deploy ended (in-progress, complete, or failed with reason, version and rolledBackTo; see get_app_status) and deployError why it did not complete. waiting ({ reason, detail }) is there while it waits for a machine to start on. platformUpdatePending true means the platform could not restart the running app onto a platform update itself (its deployer's restart was refused): restart_app applies it with no downtime. With include=\"analytics\", also its usage summary over the range (unique/new/returning users, sessions, session lengths, last used).",
       "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "include": { "type": "string", "description": "Comma-separated extras: \"analytics\" adds the usage summary" }, "range": { "type": "string", "description": "Analytics range: 7d, 30d (default) or 90d" } }, "required": ["appId"] },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
-    },
-    {
-      "name": "get_app_status",
-      "description": "Get an app's status: status is its serving state (running, updating, deploying, stopped, building, error, ...); rollout is how its latest deploy ended: { status: in-progress | complete | failed, reason, version, rolledBackTo, logTail, startedAt, finishedAt }, and deployError the same failure in one sentence. Once deployed it also carries what Kubernetes reports (deployment replicas, pods). Before it is deployed, message says the next step (wait for the build, deploy_app, or fix a failed build).",
-      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" } }, "required": ["appId"] },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
-    },
-    {
-      "name": "get_app_logs",
-      "description": "Get recent logs from an app's pods. Useful for debugging issues.",
-      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "lines": { "type": "number", "description": "Number of most recent log lines to return; omitted, the container's whole log since it started" }, "skipNewest": { "type": "number", "description": "How many of the newest lines to skip; with lines, the page of lines before them (read a long log from its end)" }, "since": { "type": "string", "description": "Return logs since this ISO 8601 timestamp" }, "container": { "type": "string", "description": "Specific container name to get logs from" } }, "required": ["appId"] },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "annotations": { "title": "Get app", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
       "name": "get_app_build_logs",
-      "description": "Get the Docker image BUILD logs for an app - the real compiler / pip / npm output. Call this the MOMENT a build reports failed; it is the only way to see WHY the build failed, so never redeploy blind. Distinct from get_app_logs, which reads the RUNNING pod - a failed build produces no pod, so get_app_logs cannot help there.",
-      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "limit": { "type": "number", "description": "The newest N build-log lines; every line when left out" }, "level": { "type": "string", "enum": ["debug", "info", "warning", "error"], "description": "Only build-log lines of this level; every line when left out" }, "since": { "type": "string", "description": "Only build-log lines since this ISO 8601 timestamp" } }, "required": ["appId"] },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "title": "Get app build logs",
+      "description": "Get the Docker image BUILD logs for an app - the real compiler / pip / npm output. Call this the MOMENT a build reports failed (get_app_build_status = failed, or deploy_app fails); it is the only way to see WHY the build failed, so never redeploy blind. Distinct from get_app_logs, which reads the RUNNING pod - a failed build produces no pod, so get_app_logs cannot help there. Answers the newest lines that fit (at most 200 unless you give a count) and nextCursor: pass it as cursor to read the lines before them.",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "limit": { "type": "number", "description": "The newest N build-log lines; every line when left out" }, "level": { "type": "string", "description": "Only build-log lines of this level; every line when left out", "enum": ["debug", "info", "warning", "error"] }, "since": { "type": "string", "description": "Only build-log lines since this ISO 8601 timestamp" }, "cursor": { "type": "string", "description": "nextCursor of the page you have: reads the lines before it" } }, "required": ["appId"] },
+      "annotations": { "title": "Get app build logs", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
-      "name": "list_workspaces",
-      "description": "List workspaces with optional pagination, search, status, and project filters. Each workspace is a summary: _id, name, description, status, owner, projectId, environmentId, environment, resources, workspaceUrl (where its IDE opens in a browser: give the user this address), url, branch, workspaceVolumeSize, lastAction, lastActionAt, lastAccessedAt, createdAt, updatedAt. Use get_workspace for the full workspace.",
-      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search workspaces by name or description" }, "status": { "type": "string", "description": "Only workspaces with this status; every workspace when left out" }, "projectId": { "type": "string", "description": "Filter by project ID" }, "limit": { "type": "number", "description": "Max number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" }, "sort": { "type": "string", "description": "Sort field and direction" } } },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "name": "get_app_logs",
+      "title": "Get app logs",
+      "description": "Get recent logs from an app's pods. Useful for debugging issues. Answers the newest lines that fit (at most 200 unless you give a count) and nextCursor: pass it as cursor to read the lines before them.",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "lines": { "type": "number", "description": "Number of most recent log lines to return; omitted, the container's whole log since it started" }, "skipNewest": { "type": "number", "description": "How many of the newest lines to skip; with lines, the page of lines before them (read a long log from its end)" }, "since": { "type": "string", "description": "Return logs since this ISO 8601 timestamp" }, "container": { "type": "string", "description": "Specific container name to get logs from" }, "cursor": { "type": "string", "description": "nextCursor of the page you have: reads the lines before it" } }, "required": ["appId"] },
+      "annotations": { "title": "Get app logs", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
-      "name": "get_workspace",
-      "description": "Get details of a specific workspace by ID. workspaceUrl is the address its IDE opens at in a browser: give the user it as it is, never build one.",
-      "inputSchema": { "type": "object", "properties": { "workspaceId": { "type": "string", "description": "Workspace ID" } }, "required": ["workspaceId"] },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "name": "get_app_status",
+      "title": "Get app status",
+      "description": "Get an app's status: status is its serving state (running, updating, deploying, stopped, building, error, ...); rollout is how its latest deploy ended: { status: in-progress | complete | failed, reason, version, rolledBackTo, logTail, startedAt, finishedAt } (a deploy succeeded only at complete: its new version fully rolled out and ready; failed: why, and for an update of a serving app the version it was rolled back to, which keeps serving while status stays running; the app's version history records it: list_app_versions marks the failed version failed and its current version is the rollback to rolledBackTo), and deployError the same failure in one sentence. waiting ({ reason, detail }) is there while it waits for a machine to start on. Once deployed it also carries what Kubernetes reports (deployment replicas, pods). Before it is deployed, message says the next step (wait for the build, deploy_app, or fix a failed build).",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" } }, "required": ["appId"] },
+      "annotations": { "title": "Get app status", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
-      "name": "list_workflows",
-      "description": "List workflows with optional search, status filter, tag filter, and pagination. Each workflow is a summary: _id, name, description, status, mode, agentStatus, workflowType, ownerId, ownerName, tags, isPublic, appId, deploymentStatus, health, healthUpdatedAt, executionCount, lastExecutionAt, createdAt, lastUpdated. Use get_workflow for the full workflow (nodes, connections, settings, scopes, versions, deployment).",
-      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search term to filter by name or description" }, "status": { "type": "string", "enum": ["draft", "active", "paused"], "description": "Only workflows in this state" }, "tag": { "type": "string", "description": "Filter by tag" }, "limit": { "type": "number", "description": "Max results per page (default 50, max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } } },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "name": "get_current_user",
+      "title": "Get current user",
+      "description": "Get the current authenticated user: their id, username, email and role (admin, developer or app), whether governance events are emailed to them (governanceEmail), the Home App an app user signs in straight into (homeAppId, or null), their organization (id and role in it), and the API key the call used (its name, prefix and scopes) when it used one.",
+      "inputSchema": { "type": "object", "properties": {}, "required": [] },
+      "annotations": { "title": "Get current user", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
-      "name": "list_workflow_executions",
-      "description": "List executions for a single workflow, newest first, with optional search and status/trigger/time filters. Each run is its summary: _id, workflowId, workflowName, status, triggerType, errorMessage, progress (nodes, percentage), durationMs, startedAt, endedAt, createdAt. Use get_execution for a run's outputs, inputs and failed nodes.",
-      "inputSchema": { "type": "object", "properties": { "workflowId": { "type": "string", "description": "Workflow ID" }, "q": { "type": "string", "description": "Search the runs: a match on the trigger type, the error message or an agent run's transcript" }, "status": { "type": "string", "description": "Only runs with this status: pending, running, completed, completed_with_gaps, partial_success, failed, stopped, cancelled, error, timeout" }, "triggerType": { "type": "string", "description": "Filter by trigger type" }, "since": { "type": "string", "description": "ISO date - only executions created at or after this time" }, "until": { "type": "string", "description": "ISO date - only executions created at or before this time" }, "limit": { "type": "number", "description": "Results per page (default 50, max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": ["workflowId"] },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "name": "get_dashboard_summary",
+      "title": "Get dashboard summary",
+      "description": "Get aggregated resource counts: workflows, apps, executions, workspaces, and AI models.",
+      "inputSchema": { "type": "object", "properties": {}, "required": [] },
+      "annotations": { "title": "Get dashboard summary", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
       "name": "get_execution",
-      "description": "Get a single workflow execution with full details including definition and results. failedNodes names every failed node with its error.",
+      "title": "Get execution",
+      "description": "Get a single workflow execution with full details including definition and results. waiting ({ reason, detail }) is there while the run waits for a machine to start on. failedNodes names every failed node with its error: a loop or map that failed items with failedItems and totalItems, and each node inside it that failed one of its items with loopNodeId (the loop).",
       "inputSchema": { "type": "object", "properties": { "executionId": { "type": "string", "description": "Execution ID" } }, "required": ["executionId"] },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "annotations": { "title": "Get execution", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
       "name": "get_execution_logs",
-      "description": "Get a workflow execution's whole log, newest first, a page at a time (meta.total counts every matching line; meta.nextCursor reaches each one), optionally filtered by log level and by the pod that wrote the line, and searched in the message and metadata. limit is capped at 200.",
-      "inputSchema": { "type": "object", "properties": { "executionId": { "type": "string", "description": "Execution ID" }, "level": { "type": "string", "enum": ["debug", "info", "warning", "error"], "description": "Only logs of this level" }, "podName": { "type": "string", "description": "Only the lines this pod wrote" }, "q": { "type": "string", "description": "Only the lines whose message or metadata holds this text (any case)" }, "limit": { "type": "number", "description": "Results per page (max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": ["executionId"] },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "title": "Get execution logs",
+      "description": "Get a workflow execution's whole log, newest first, a page at a time (meta.total counts every matching line; meta.nextCursor reaches each one, lines sharing a timestamp in one order), optionally filtered by log level and by the pod that wrote the line, and searched in the message and metadata. limit is capped at 200 (meta.limit is the limit applied); a parameter not listed is refused.",
+      "inputSchema": { "type": "object", "properties": { "executionId": { "type": "string", "description": "Execution ID" }, "level": { "type": "string", "description": "Only logs of this level", "enum": ["debug", "info", "warning", "error"] }, "podName": { "type": "string", "description": "Only the lines this pod wrote (a line's metadata.pod_name: the runner's or a distributed worker's)" }, "q": { "type": "string", "description": "Only the lines whose message or metadata holds this text (any case)" }, "limit": { "type": "number", "description": "Results per page (default 50, max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": ["executionId"] },
+      "annotations": { "title": "Get execution logs", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_workflow",
+      "title": "Get workflow",
+      "description": "Get full workflow details including all nodes and connections, and waiting ({ reason, detail }) while its deployment waits for a machine to start on.",
+      "inputSchema": { "type": "object", "properties": { "workflowId": { "type": "string", "description": "Workflow ID" } }, "required": ["workflowId"] },
+      "annotations": { "title": "Get workflow", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "get_workspace",
+      "title": "Get workspace",
+      "description": "Get details of a specific workspace by ID. workspaceUrl is the address its IDE opens at in a browser (clusterDashboardUrl its compute cluster dashboard, exposedPorts[].workspaceUrl each saved port): give the user these addresses as they are, never build one. waiting ({ reason, detail }; cluster.waiting for its cluster) is there while it waits for a machine to start on. diskGrowth ({ to, since, waiting }) is there while its /workspace volume grows to a larger workspaceVolumeSize. platformUpdatePending true means the running workspace was deployed by an earlier platform version: restart_workspace applies the update (it ends open notebooks, terminals and processes; /workspace and volumes are kept), so ask the user before restarting.",
+      "inputSchema": { "type": "object", "properties": { "workspaceId": { "type": "string", "description": "Workspace ID" } }, "required": ["workspaceId"] },
+      "annotations": { "title": "Get workspace", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_addons",
+      "title": "List addons",
+      "description": "List addons with optional search, type, and status filters. Returns paginated results. Each add-on is its summary: _id, label, description, type, status, version, cpu, memory, disk, owner, organizationId, deploymentMode, marketplaceAppName, replicas, readyReplicas, platformUpdatePending, createdAt, updatedAt, and waiting ({ reason, detail }) while it waits for a machine to start on. Use get_addon for the full add-on (connection details, deployment record, backups, backup settings, connected apps).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search addons by label, description, or type" }, "type": { "type": "string", "description": "Only addons of this type - the vendor key, e.g. \"postgres\" (NOT \"postgresql\")", "enum": ["mongodb", "postgres", "mysql", "redis", "rabbitmq", "neo4j", "milvus", "greenplum", "surrealdb", "kafka", "mqtt", "duckdb"] }, "status": { "type": "string", "description": "Only addons with this status (requested: created, its deploy not yet accepted)", "enum": ["running", "deploying", "starting", "stopping", "stopped", "error", "pending_delete", "requested"] }, "limit": { "type": "number", "description": "Maximum number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": [] },
+      "annotations": { "title": "List addons", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_agents",
+      "title": "List agents",
+      "description": "List your agents. Each agent is its summary: _id, name, description, timezone (its IANA time zone), ownerId, ownerName, status (starting, running, idle, stopping, stopped, or error when its worker can never start), podId, health and healthUpdatedAt (while it runs, the platform's last health check of it), agentType, toolsCount, lastActivity, createdAt, knowledgeBaseIds, and when set appId, baseAgentId, unsharedAs, unsharedAt, isCloneBase and waiting ({ reason, detail }: its worker waits for a machine to start on). Use get_agent for the full agent (its nodes, connections, skills, config and live state).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search by agent name or description" }, "status": { "type": "string", "description": "Only agents with this status (starting, running, idle, stopping, error or stopped), or with any of several, comma-separated (running,starting,idle: the live ones); every agent when left out", "enum": ["starting", "running", "idle", "stopping", "error", "stopped"] }, "limit": { "type": "number", "description": "Results per page (default 50, max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": [] },
+      "annotations": { "title": "List agents", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
     },
     {
       "name": "list_ai_models",
-      "description": "List AI models with pagination, filtering by type/status/provider/modelType, and search.",
-      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search term to match against name, description, provider, or vendorModelId" }, "type": { "type": "string", "enum": ["third-party", "self-hosted"], "description": "Only models of this kind; every kind when left out" }, "status": { "type": "string", "description": "Only models with this status; every status when left out" }, "provider": { "type": "string", "description": "Only models of this provider (e.g. openai); every provider when left out" }, "modelType": { "type": "string", "description": "Only models of this type, or of any of several, comma-separated (chat,multimodal,completion: the models an agent can run on); every type when left out" }, "limit": { "type": "number", "description": "Max number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" }, "sort": { "type": "string", "description": "Sort field and direction" } } },
-      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+      "title": "List AI models",
+      "description": "List AI models with pagination, filtering by type/status/provider/modelType, and search. A self-hosted model waiting for a machine to start on carries waiting ({ reason, detail }). A self-hosted model carries dockerfileVersion (its catalog version) and newerCatalogVersion: the newer version of its catalog entry, or null (update with update_ai_model_to_catalog).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search term to match against name, description, provider, or vendorModelId" }, "type": { "type": "string", "description": "Only models of this kind; every kind when left out", "enum": ["third-party", "self-hosted"] }, "status": { "type": "string", "description": "Only models with this status; every status when left out", "enum": ["building", "deploying", "pending", "running", "active", "idle", "waking", "scaling_down", "starting", "stopping", "stopped", "inactive", "failed", "error", "deleted", "terminating"] }, "provider": { "type": "string", "description": "Only models of this provider (e.g. openai); every provider when left out" }, "modelType": { "type": "string", "description": "Only models of this type, or of any of several, comma-separated (chat,multimodal,completion: the models an agent can run on); every type when left out", "enum": ["audio_generation", "chat", "completion", "decision", "embedding", "image_generation", "moderation", "multimodal", "music_generation", "ocr", "realtime", "rerank", "speech_to_speech", "speech_to_text", "text_to_speech", "video_generation"] }, "limit": { "type": "number", "description": "Max number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" }, "sort": { "type": "string", "description": "Sort field and direction" } }, "required": [] },
+      "annotations": { "title": "List AI models", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_app_versions",
+      "title": "List app versions",
+      "description": "List an app's deployed versions, newest first. A version is recorded each time the app is rolled out running something new: its image (build.repositoryUri, build.version), its settings (environment, size, instances, capacity, autoscaling, volumes, the services its STRONGLY_SERVICES is built from, and its environment variable NAMES; values stay on the app), who deployed it (deployedBy, deployedByName) and when (deployedAt); isCurrent marks the one it runs. A rollback is a version with rolledBackFrom. An update whose new version failed and was rolled back automatically (get_app_status rollout.status failed with rolledBackTo) shows here too: the failed version carries failed {reason, at} (the same reason as rollout.reason), and a new current version, deployed by the platform (deployedBy \"platform\"), rolled back to the version still serving with rollbackReason naming why; the app's build is that version's again. Roll back with deploy_app_version.",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "limit": { "type": "number", "description": "Results per page" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": ["appId"] },
+      "annotations": { "title": "List app versions", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_apps",
+      "title": "List apps",
+      "description": "List apps with optional search, status, and runtime environment filters. Returns paginated results. Each app is a summary: _id, name, displayName, description, status, owner, url, instances, cpu, memory, disk, tags, marketplace, marketplaceAppName, homeAppEnabled, createdAt, updatedAt, and waiting ({ reason, detail }) while it waits for a machine to start on. Use get_app for the full app (build, deployment, auth, permissions, services, environment variables).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search by name or description" }, "status": { "type": "string", "description": "Only apps with this status", "enum": ["draft", "building", "deploying", "updating", "starting", "running", "stopping", "stopped", "error", "failed", "cancelled", "pending_delete", "idle"] }, "environmentId": { "type": "string", "description": "Filter by the runtime environment the app runs in" }, "publicAccess": { "type": "string", "description": "enabled: only public apps (served to the internet without sign-in); disabled: only the others. An admin sees every organization's.", "enum": ["enabled", "disabled"] }, "limit": { "type": "number", "description": "Max results (default 20)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": [] },
+      "annotations": { "title": "List apps", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_data_sources",
+      "title": "List data sources",
+      "description": "List data sources with pagination, filtering, and search. Each data source is its summary: _id, name, label, description, type, category, status, owner, organizationId, tags, usageCount, lastUsed, testConnection, createdAt, updatedAt. Use get_data_source for the full data source (its metadata and permissions).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search term to filter by name, label, or description" }, "type": { "type": "string", "description": "Only data sources of this type - the vendor key, e.g. \"postgres\" (NOT \"postgresql\"). Leave it out for every type", "enum": ["mysql", "postgres", "mssql", "oracle", "redshift", "snowflake", "bigquery", "cockroachdb", "cratedb", "timescaledb", "questdb", "clickhouse", "duckdb", "singlestore", "greenplum", "supabase", "mongodb", "elasticsearch", "dynamodb", "firestore", "couchdb", "couchbase", "redis", "memcached", "neo4j", "neptune", "arangodb", "tigergraph", "milvus", "pinecone", "weaviate", "qdrant", "chroma", "pgvector", "vespa", "marqo", "surrealdb", "airtable", "google-sheets", "baserow", "nocodb", "seatable", "grist", "s3", "gcs", "minio", "azure-blob", "rabbitmq", "kafka", "sqs", "pulsar", "mqtt"] }, "category": { "type": "string", "description": "Only data sources of this category. Leave it out for every category", "enum": ["relational", "document", "key-value", "graph", "vector", "multi-model", "spreadsheet", "cloud-storage", "message-queue"] }, "status": { "type": "string", "description": "Only data sources with this status. Leave it out for every status", "enum": ["connected", "disconnected", "error", "testing"] }, "limit": { "type": "number", "description": "Maximum number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" }, "sort": { "type": "string", "description": "Sort field and direction" } }, "required": [] },
+      "annotations": { "title": "List data sources", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_inbox_messages",
+      "title": "List inbox messages",
+      "description": "List the current user's inbox messages (updates agents such as STAN sent them, and what waits on them: STAN's and their agents' approvals, questions and credentials, workflow runs' human requests, governance reviews), newest first. folder: inbox (not archived; the default), starred, or archived. unreadOnly: only unread ones. q searches the subject and the body. Each message has _id, from ({ kind, id, name }: kind \"stan\"; \"agent\", one of the user's agents (id: the agent); \"workflow\", a workflow whose run waits on the user (id: the workflow); or \"governance\", a governance review asked of the user (id: the solution)), kind (update, approval, question, credentials), priority (normal, high, urgent), subject, body (Markdown), chat (where it came from, when it has one: { stanSessionId }, a STAN session opened at /home?stanSession=<id>; or { agentId, threadId }, an agent conversation opened at /agents/<agentId>/chat/<threadId>), read, starred, archived (booleans), readAt and archivedAt (when set), and createdAt. A gate (approval, question, credentials: something that waits on the user) also has source ({ type: \"stan_run\", sessionId, runId }; { type: \"agent_run\", agentId, threadId, runId, toolCallId }: an agent run holding a delete or send for the user's OK; { type: \"workflow_request\", workflowId, executionId, requestId, requestType (input, feedback, checkpoint) }: a workflow run's human request, opened at /workflow-builder/<workflowId>; or { type: \"governance_review\", submissionId, solutionId, requestedAt }: a governance approval gate asking the user's review, opened at /governance/reviews), ask ({ question, actionSummary?, credential?: { kind, label, fields: [{ key, label }] }, argsHash }), allowedActions, state (pending, answered, superseded), decision ({ action, by, at, channel, text?, runId? }) once answered here, and superseded ({ at, reason: answered-in-chat, conversation-deleted, run-ended, decided-elsewhere }) once settled elsewhere.",
+      "inputSchema": { "type": "object", "properties": { "folder": { "type": "string", "description": "inbox (not archived, the default), starred, or archived", "enum": ["inbox", "starred", "archived"] }, "unreadOnly": { "type": "boolean", "description": "true: only unread messages" }, "q": { "type": "string", "description": "Search the messages' subject and body" }, "limit": { "type": "number", "description": "Results per page (default 50, max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": [] },
+      "annotations": { "title": "List inbox messages", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_projects",
+      "title": "List projects",
+      "description": "List projects with optional search, status, category, and tag filters. Supports pagination. Each project is a summary: _id, name, description, status, owner, icon, category, tags, visibility, filesystemType, volumeId, createdAt, updatedAt. Use get_project for the full record (readme, collaborators, filesystem config).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search projects by name or description" }, "status": { "type": "string", "description": "Only projects with this status; every project when left out", "enum": ["active", "paused"] }, "category": { "type": "string", "description": "Only projects of this category; every category when left out", "enum": ["machine-learning", "data-analysis", "development", "research"] }, "tag": { "type": "string", "description": "Filter by tag name" }, "limit": { "type": "number", "description": "Max number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": [] },
+      "annotations": { "title": "List projects", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_workflow_executions",
+      "title": "List workflow executions",
+      "description": "List executions for a single workflow, newest first, with optional search and status/trigger/time filters. Each run is its summary: _id, workflowId, workflowName, workflowVersionId, workflowVersionNumber, status, triggerType, triggerSource, errorMessage, executionMode, executionType, runEnvironment, isProduction, dryRun, priority, appId, userId, ownerId, organizationId, progress (nodes, percentage), durationMs, spanCount, startedAt, endedAt, createdAt, updatedAt, and waiting ({ reason, detail }) while the run waits for a machine to start on. Use get_execution for a run's outputs, inputs and failed nodes, and list_execution_spans for its steps.",
+      "inputSchema": { "type": "object", "properties": { "workflowId": { "type": "string", "description": "Workflow ID" }, "q": { "type": "string", "description": "Search the runs: a match on the trigger type, the error message or an agent run's transcript" }, "status": { "type": "string", "description": "Only runs with this status: pending, running, completed, completed_with_gaps (finished with some outputs missing), partial_success (a loop delivered only some of its items; errorMessage names each loop and its failed item count), failed (a node failed, or a loop delivered none of its items), stopped, cancelled, error, timeout", "enum": ["pending", "running", "completed", "completed_with_gaps", "partial_success", "failed", "stopped", "cancelled", "error", "timeout"] }, "triggerType": { "type": "string", "description": "Filter by trigger type" }, "since": { "type": "string", "description": "ISO date — only executions created at or after this time" }, "until": { "type": "string", "description": "ISO date — only executions created at or before this time" }, "limit": { "type": "number", "description": "Results per page (default 50, max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": ["workflowId"] },
+      "annotations": { "title": "List workflow executions", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_workflow_secrets",
+      "title": "List workflow secrets",
+      "description": "List a workflow's secrets: each one's name, when it was set and by whom (setAt null: a copy carried the name, and it has no value yet). A secret's value is never shown to anyone, here or anywhere.",
+      "inputSchema": { "type": "object", "properties": { "workflowId": { "type": "string", "description": "Workflow ID" }, "limit": { "type": "number", "description": "Max results per page" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": ["workflowId"] },
+      "annotations": { "title": "List workflow secrets", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_workflows",
+      "title": "List workflows",
+      "description": "List workflows with optional search, status filter, tag filter, and pagination. The status filter matches the states get_workflow_stats counts: a workflow by its own status, an agent's workflow as active while the agent runs and draft otherwise. An agent's workflow (mode agent) has agentStatus: the agent's own status as list_agents shows it (starting, running, idle, stopping, stopped, error). Templates are the template library's (list_templates). Each workflow is a summary: _id, name, description, status, mode, agentStatus, workflowType, ownerId, ownerName, tags, isPublic, appId, deploymentStatus, health, healthUpdatedAt, executionCount, lastExecutionAt, createdAt, lastUpdated, and waiting ({ reason, detail }) while its deployment waits for a machine to start on. Use get_workflow for the full workflow (nodes, connections, settings, scopes, versions, deployment).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search term to filter by name or description" }, "status": { "type": "string", "description": "Only workflows in this state (an agent's workflow is active while the agent runs, draft otherwise)", "enum": ["draft", "active", "paused"] }, "tag": { "type": "string", "description": "Filter by tag" }, "limit": { "type": "number", "description": "Max results per page (default 50, max 200)" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" } }, "required": [] },
+      "annotations": { "title": "List workflows", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "list_workspaces",
+      "title": "List workspaces",
+      "description": "List workspaces with optional pagination, search, status, and project filters. Each workspace is a summary: _id, name, description, status, owner, projectId, environmentId, environment, resources, workspaceUrl (where its IDE opens in a browser: give the user this address), url, branch, workspaceVolumeSize, lastAction, lastActionAt, lastAccessedAt, createdAt, updatedAt, and waiting ({ reason, detail }) while it or its cluster waits for a machine to start on. Use get_workspace for the full workspace (deployment record, volumes, platform containers, connected services).",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Search workspaces by name or description" }, "status": { "type": "string", "description": "Only workspaces with this status; every workspace when left out", "enum": ["pending", "deploying", "starting", "running", "stopping", "stopped", "error", "pending_delete"] }, "projectId": { "type": "string", "description": "Filter by project ID" }, "limit": { "type": "number", "description": "Max number of results to return" }, "cursor": { "type": "string", "description": "meta.nextCursor of the previous page" }, "sort": { "type": "string", "description": "Sort field and direction" } }, "required": [] },
+      "annotations": { "title": "List workspaces", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "redeploy_agent",
+      "title": "Redeploy agent",
+      "description": "Restart an ALREADY-RUNNING agent in place (a rolling restart: its pod keeps serving until the restarted one is ready, nothing is stopped), still running as its owner whoever redeploys it, so pending changes take effect: model, personality, operating prompt choice, context policy, heartbeat, capabilities, tools, knowledge on/off. It is a NO-OP on a draft/stopped agent - to bring a NEW or stopped agent LIVE, use start_agent, not this. So the deploy sequence for a fresh agent is create_agent -> start_agent (NOT redeploy_agent). Answers what it did: agentId, ownerId (the user it runs as), action, status, pod {id, status} and mcpRegisterFailures; with no pod to restart it answers status stopped and pod null.",
+      "inputSchema": { "type": "object", "properties": { "id": { "type": "string", "description": "Agent workflow ID" } }, "required": ["id"] },
+      "annotations": { "title": "Redeploy agent", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false }
+    },
+    {
+      "name": "search_memories",
+      "title": "Search memories",
+      "description": "Hybrid (BM25 + dense vector) memory search with RRF fusion and temporal-decay re-ranking. Scope/kind/tags filter both signals uniformly.",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string", "description": "Natural-language query" }, "limit": { "type": "number", "description": "Max results (default 10, max 200)" }, "kind": { "type": "string", "description": "Only memories of this kind; every kind when left out", "enum": ["fact", "episodic", "semantic", "instruction", "preference"] }, "tags": { "type": "array", "description": "Filter by tags — a row must carry ALL of them (AND)", "items": { "type": "string" } }, "linkedIds": { "type": "array", "description": "Filter to rows belonging to ALL these linked ids (AND)", "items": { "type": "string" } }, "rrfK": { "type": "number", "description": "RRF k constant (default 60)" }, "weights": { "type": "object", "description": "{vector?, text?} per-list weights for RRF" }, "decayHalfLifeDaysOverride": { "type": "number", "description": "Override per-row decayHalfLifeDays for ranking. Leave out for the default: each row's own decayHalfLifeDays" }, "asOf": { "type": "string", "description": "ISO timestamp — return only memories valid at this instant (bitemporal)" } }, "required": ["q"] },
+      "annotations": { "title": "Search memories", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "set_app_env",
+      "title": "Set app env",
+      "description": "Set an app's environment variables and roll them out in one call. The object REPLACES the app's environment, so send the complete set - read the app first with get_app and merge, or you will drop variables it already has. If the app is running this triggers a zero-downtime rolling update: a new pod starts with the new environment, waits until it is ready, and only then is the old pod retired, so the app keeps serving throughout. If the app is stopped the values are saved and applied on its next start. These are the app's own variables only: the ones the platform sets in every app (APP_NAME, ENVIRONMENT, PORT, STRONGLY_APP_ID, STRONGLY_HOST, STRONGLY_URL, STRONGLY_MCP_SERVER_URL, STRONGLY_MCP_ISSUER, HF_TOKEN, HUGGING_FACE_HUB_TOKEN, STRONGLY_BASE_URL, STRONGLY_API_URL, STRONGLY_PLATFORM_AUTH, STRONGLY_SERVICES) are set at every rollout, are not in the app's environmentVariables, and are refused here. Returns the updated app.",
+      "inputSchema": { "type": "object", "properties": { "appId": { "type": "string", "description": "App ID" }, "environmentVariables": { "type": "object", "description": "Complete map of variable name to value. Replaces the existing environment. Each name is letters, digits, _, - or . and does not start with a digit (the rule Kubernetes applies); any other name (QA=BAD, 1ST) is refused with 400 naming it, and nothing changes." } }, "required": ["appId", "environmentVariables"] },
+      "annotations": { "title": "Set app env", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "set_workflow_secret",
+      "title": "Set workflow secret",
+      "description": "Set (or replace) one of a workflow's secrets: a write-only value (a password, an API key) stored encrypted and given to every run, draft and deployed, as an environment variable of the same name (os.environ in a code node or custom node). A deployed workflow's worker rolls with it, with no undeploy. The name is an environment variable name, never STRONGLY_* or a name the sandbox sets, nor one of the workflow's environmentVariables. The value can never be read back. A batch workflow only.",
+      "inputSchema": { "type": "object", "properties": { "workflowId": { "type": "string", "description": "Workflow ID" }, "name": { "type": "string", "description": "The secret's name, e.g. PACER_PASSWORD" }, "value": { "type": "string", "description": "The secret value. Never shown again." } }, "required": ["workflowId", "name", "value"] },
+      "annotations": { "title": "Set workflow secret", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "start_agent",
+      "title": "Start agent",
+      "description": "Start an agent pod for a workflow. Creates a persistent pod that accepts chat messages. The agent runs as its OWNER whoever starts it (a clone as its user); only its owner, the owner of the app it belongs to or a platform admin may start, stop or redeploy it (403 otherwise), each audited with the caller and the owner. Answers what the start did: agentId, ownerId (the user it runs as), action, status (starting; or the live pod status when it was already running), pod {id, status} and mcpRegisterFailures: a NON-EMPTY mcpRegisterFailures means the pod started but is MISSING those connectors' tools (it will answer \"I cannot do that\" on first use) - do NOT report the agent ready; read get_agent_logs, fix or re-provision the failed connector, and start again.",
+      "inputSchema": { "type": "object", "properties": { "agentId": { "type": "string", "description": "Agent workflow ID to start" } }, "required": ["agentId"] },
+      "annotations": { "title": "Start agent", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true }
+    },
+    {
+      "name": "start_workspace",
+      "title": "Start workspace",
+      "description": "Start a stopped workspace by ID. Returns as soon as the start is accepted (status \"starting\"), with or without a compute cluster; poll get_workspace until status is \"running\" (or \"error\", with the reason in error). A workspace with a cluster is running once its cluster is ready too (cluster.status \"ready\"; \"error\" with cluster.error when it cannot start).",
+      "inputSchema": { "type": "object", "properties": { "workspaceId": { "type": "string", "description": "Workspace ID" } }, "required": ["workspaceId"] },
+      "annotations": { "title": "Start workspace", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }
+    },
+    {
+      "name": "stop_workspace",
+      "title": "Stop workspace",
+      "description": "Stop a running workspace by ID. Its open notebooks, terminals and processes end; /workspace and its volumes are kept, and work not yet synced survives (sync_workspace saves it to the volumes).",
+      "inputSchema": { "type": "object", "properties": { "workspaceId": { "type": "string", "description": "Workspace ID" } }, "required": ["workspaceId"] },
+      "annotations": { "title": "Stop workspace", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false }
+    },
+    {
+      "name": "sync_workspace",
+      "title": "Sync workspace",
+      "description": "Start a sync (save) of a running workspace: for every mounted code/data volume, commit and push the code half to the volume's configured branch and record the changed data files as new versions, in batches. Answers at once with the sync (status running); follow it with get_workspace_sync until its status is completed, cancelled or failed, and start a job that reads the saved data only once it is completed. Unsynced work survives stop, start and restart; only deleting the workspace loses it. Until synced it is not on the volume, not visible to others, not versioned, and not what an app deploy or a job reads, so sync before deleting the workspace, handing work off, running a job on the data, or deploying from the volume. One sync of a workspace runs at a time (409 while one runs). A data file the workspace changed that someone else also saved or deleted on the volume is not saved: get_workspace_sync lists it in the volume's data.conflicts, and only the user decides it, by syncing again with dataChoices; a file given no choice stays unsaved in the workspace and the next sync finds it again. 409 data-conflicts-locked while another person is deciding data conflicts on one of the volumes the choices name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": { "type": "string", "description": "Workspace ID" },
+          "dataChoices": {
+            "type": "array",
+            "description": "The user's choices for data conflicts the previous sync listed (data.conflicts of get_workspace_sync): [{volumeId, path, take, name, version}]. take 'override' saves the workspace's file as the next version (the volume's stays in the file's history; for a file the workspace deleted, the deletion is made), 'rename' saves it under name (relative to the data folder; a name no file has, such as the conflict's suggestedName) and the volume's version stays under the original name, 'keep' takes back a deletion the workspace made. version is theirs.version the user was shown: when the volume has changed again since, that choice is refused (data.choiceErrors) and the file is listed again. Only ever the user's own decision, never chosen for them.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "volumeId": { "type": "string" },
+                "path": { "type": "string" },
+                "take": { "type": "string", "enum": ["override", "rename", "keep"] },
+                "name": { "type": "string" },
+                "version": { "type": "integer" }
+              },
+              "required": ["volumeId", "path", "take", "version"]
+            }
+          }
+        },
+        "required": ["workspaceId"]
+      },
+      "annotations": { "title": "Sync workspace", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true }
     }
   ]
 }

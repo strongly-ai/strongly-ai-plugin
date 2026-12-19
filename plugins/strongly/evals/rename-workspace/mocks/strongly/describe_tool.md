@@ -1,0 +1,6 @@
+---
+expect:
+  name: update_workspace
+---
+
+{"name":"update_workspace","title":"Update workspace","description":"Rename a workspace, change its description, change the services it selects, its coding assistants and their skills, or the shared volumes it mounts (applied at its next Start or Restart), or (before its first Start, or while it is in error) set its environment variables. Grow its persistent /workspace volume (workspaceVolumeSize) at any status, running, stopped or error: it only grows, never shrinks; until the volume has the new size the workspace carries diskGrowth ({ to, since, waiting }: why it waits), and another growth meanwhile is refused with 409. Growing is checked against your budgets. CPU and memory, image, IDE and environment are fixed at create; any other field is refused with 400. Environment variables on a deployed workspace are refused with 409.","inputSchema":{"type":"object","properties":{"workspaceId":{"type":"string","description":"Workspace ID"},"name":{"type":"string","description":"New workspace name"},"description":{"type":"string","description":"New workspace description"}},"required":["workspaceId"]},"annotations":{"title":"Update workspace","readOnlyHint":false,"destructiveHint":true,"idempotentHint":true,"openWorldHint":false},"callWith":"call_tool"}

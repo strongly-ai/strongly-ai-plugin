@@ -5,4 +5,4 @@ max_turns: 14
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
-Start my Strongly workspace named analysis-box.
+Rename my Strongly workspace analysis-box to ticket-analysis.
