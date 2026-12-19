@@ -13,21 +13,24 @@ always happens in the browser.
 
 ## 1. The connection to the Strongly account
 
-The plugin connects to the Strongly at `${user_config.server_url}` (its
-**Strongly address** option). Call `get_current_user` on the `strongly` MCP
-server.
+The Strongly address the plugin connects to: in Claude Code its **Strongly
+address** option, `${user_config.server_url}`; in every other assistant
+https://cloud.strongly.ai, unless `strongly setup <assistant> --server <url>`
+set the company's own. Call `get_current_user` on the `strongly` MCP server.
 
 - It answers: ready. Report who is signed in (name or email), the
-  organization, and `${user_config.server_url}`.
+  organization, and the address.
 - No `strongly` tools are listed, or the call asks to authenticate: not
-  connected. The next step is to run `/mcp`, choose **strongly** and sign in in
-  the browser that opens. If the user's company runs its own Strongly, first
-  set the plugin's **Strongly address** in `/config` (or
-  `claude plugin configure strongly`) and restart Claude Code.
+  connected. The next step is to sign in to the `strongly` server in the
+  browser the assistant opens (in Claude Code: run `/mcp` and choose
+  **strongly**). If the user's company runs its own Strongly, first set its
+  address: in Claude Code the plugin's **Strongly address** in `/config` (or
+  `claude plugin configure strongly`), then restart; in other assistants
+  `strongly setup <assistant> --server <url>`.
 - It answers 403 or says the connection was revoked: the connection was
   disconnected in Strongly (Profile > Connected AI apps) or an administrator
-  turned AI clients off. The next step is to sign in again from `/mcp`; if that
-  is refused too, the user's Strongly administrator has to turn AI clients on.
+  turned AI clients off. The next step is to sign in again; if that is refused
+  too, the user's Strongly administrator has to turn AI clients on.
 
 ## 2. The Strongly CLI and its local tools
 
@@ -37,18 +40,16 @@ live.
 
 - The `strongly-local` tools (`deploy_local_folder`, `push_to_workspace`, ...)
   are listed: ready.
-- They are not listed: if the session's context says the Strongly CLI is
-  installed, the next step is `strongly setup claude` in a terminal; if it says
-  the CLI is missing, the next step is to install it with
+- They are not listed: if the CLI is installed, the next step is
+  `strongly setup <assistant>` in a terminal (`strongly setup claude` in Claude
+  Code); if it is missing, the next step is to install it with
   `brew install strongly-ai/tap/strongly` (or
-  `curl -fsSL https://strongly.ai/install.sh | sh`) and then run
-  `strongly setup claude`. Say these are optional when the user only works
+  `curl -fsSL https://strongly.ai/install.sh | sh`) and then run that setup. Say these are optional when the user only works
   through the dashboard and the `strongly` tools.
 - When Bash is allowed, `strongly auth status --offline --json` shows whether
   the CLI is signed in to the same install as the plugin (its active install's
-  `server` is `${user_config.server_url}`) without contacting any server;
-  report a different install as a problem to fix with
-  `strongly login --server ${user_config.server_url}`.
+  `server` is the address above) without contacting any server; report a
+  different install as a problem to fix with `strongly login --server <address>`.
 
 ## 3. This folder's app
 
