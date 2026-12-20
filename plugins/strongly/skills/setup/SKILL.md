@@ -44,7 +44,7 @@ live.
   `strongly setup <assistant>` in a terminal (`strongly setup claude` in Claude
   Code); if it is missing, the next step is to install it with
   `brew install strongly-ai/tap/strongly` (or
-  `curl -fsSL https://strongly.ai/install.sh | sh`) and then run that setup. Say these are optional when the user only works
+  `curl -fsSL https://www.strongly.ai/install.sh | sh`) and then run that setup. Say these are optional when the user only works
   through the dashboard and the `strongly` tools.
 - When Bash is allowed, `strongly auth status --offline --json` shows whether
   the CLI is signed in to the same install as the plugin (its active install's

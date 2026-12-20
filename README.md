@@ -36,7 +36,7 @@ choose `strongly` and sign in.
 For the local tools, install the Strongly CLI and let it add them:
 
 ```bash
-brew install strongly-ai/tap/strongly     # or: curl -fsSL https://strongly.ai/install.sh | sh
+brew install strongly-ai/tap/strongly     # or: curl -fsSL https://www.strongly.ai/install.sh | sh
 strongly setup claude                     # add --server https://strongly.example.com for a company install
 ```
 

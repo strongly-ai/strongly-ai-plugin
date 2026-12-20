@@ -68,7 +68,7 @@ Deploying a folder, pushing and pulling workspace code, uploading local files
 and following logs live use the Strongly CLI's local tools (`strongly-local`):
 
 ```bash
-brew install strongly-ai/tap/strongly     # or: curl -fsSL https://strongly.ai/install.sh | sh
+brew install strongly-ai/tap/strongly     # or: curl -fsSL https://www.strongly.ai/install.sh | sh
 strongly setup claude                     # signs you in and adds the local tools
 ```
 

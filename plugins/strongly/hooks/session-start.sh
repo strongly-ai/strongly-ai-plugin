@@ -25,7 +25,7 @@ json_escape() {
   printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\n\r\t'
 }
 
-install_cmd='brew install strongly-ai/tap/strongly (or: curl -fsSL https://strongly.ai/install.sh | sh)'
+install_cmd='brew install strongly-ai/tap/strongly (or: curl -fsSL https://www.strongly.ai/install.sh | sh)'
 local_tools='deploy_local_folder, push_to_workspace, pull_from_workspace, upload_to_volume, follow_app_logs, open_workspace_terminal'
 
 user_message=''

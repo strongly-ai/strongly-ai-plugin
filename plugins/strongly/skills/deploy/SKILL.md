@@ -17,7 +17,7 @@ Strongly CLI's local tools.
 1. If no `strongly-local` tools are listed, the Strongly CLI is not set up for
    Claude Code. Tell the user to install it
    (`brew install strongly-ai/tap/strongly`, or
-   `curl -fsSL https://strongly.ai/install.sh | sh`) and run
+   `curl -fsSL https://www.strongly.ai/install.sh | sh`) and run
    `strongly setup claude`, which signs them in and adds the local tools, then
    stop. Never ask for an API key or upload the folder another way.
 2. Check that the folder can be built as a container: a `Dockerfile`, or a

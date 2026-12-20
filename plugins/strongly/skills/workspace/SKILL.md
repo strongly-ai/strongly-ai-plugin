@@ -39,5 +39,5 @@ The workspace must be running, and in a project, for push and pull to work.
 Push, pull and terminal need the Strongly CLI's local tools: if no
 `strongly-local` tools are listed, tell the user to install the CLI
 (`brew install strongly-ai/tap/strongly`, or
-`curl -fsSL https://strongly.ai/install.sh | sh`) and run
+`curl -fsSL https://www.strongly.ai/install.sh | sh`) and run
 `strongly setup claude`.
