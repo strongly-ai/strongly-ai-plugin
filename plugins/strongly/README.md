@@ -79,4 +79,13 @@ strongly setup claude                     # signs you in and adds the local tool
 
 ## Privacy policy
 
-https://www.strongly.ai/legal/privacy.html
+The [Strongly Cloud Privacy Policy](https://www.stronglycloud.com/privacy/)
+covers Strongly Cloud and the AI assistants you connect to it. In short:
+
+- We keep your data while you have an account.
+- If you stop paying and your subscription ends, we delete it 30 days later.
+- If you close your account, we delete it within 72 hours.
+- Backups, and records the law requires, are kept as the policy describes.
+
+If you use your company's own Strongly install, your company decides how long
+its data is kept.
