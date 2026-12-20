@@ -114,6 +114,22 @@ Antigravity's marketplace yet; until it is, and for a company install, use
 `strongly setup antigravity` below. From a clone of this repository,
 Antigravity installs it with `agy plugin install ./plugins/strongly`.
 
+### Install in VS Code in one click
+
+[Install in VS Code](https://vscode.dev/redirect?url=vscode%3A%2F%2Fchat-plugin%2Finstall%3Fsource%3Dstrongly-ai%252Fstrongly-ai-plugin%26plugin%3Dstrongly) ·
+[Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3A%2F%2Fchat-plugin%2Finstall%3Fsource%3Dstrongly-ai%252Fstrongly-ai-plugin%26plugin%3Dstrongly)
+
+The links open VS Code's own plugin install
+(`vscode://chat-plugin/install?source=strongly-ai%2Fstrongly-ai-plugin&plugin=strongly`): VS Code asks you to add
+this repository as a plugin marketplace and to install **strongly**, then signs
+you in to Strongly Cloud the first time a tool is used. They need
+`chat.plugins.enabled` on in VS Code's settings. For a company install, run
+`strongly setup vscode --server https://strongly.example.com` instead.
+
+Cursor has no install link for plugins (its links install MCP servers only):
+use the **Install in Cursor** button on your dashboard's **Connect your AI
+tools** page, or `strongly setup cursor`.
+
 ## Any other client, in one command
 
 The Strongly CLI sets up each client in one command. It signs you in, adds the
