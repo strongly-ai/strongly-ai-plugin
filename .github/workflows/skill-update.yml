@@ -1,7 +1,7 @@
 # .github/workflows/skill-update.yml
 #
-# Keeps the bundled Strongly skill on the skill repository's main branch: every
-# hour (and on demand), move skill.lock to the skill's newest commit with
+# Puts the bundled Strongly skill on the skill repository's main branch, on
+# demand only (never on a schedule): move skill.lock to the skill's newest commit with
 # scripts/sync-skill.sh --update; when that changes anything, check the plugin
 # exactly as ci.yml does and push the update to main. A push made with the
 # workflow's own token does not start ci.yml, so the checks run here, before the
@@ -9,8 +9,6 @@
 name: skill-update
 
 on:
-  schedule:
-    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
