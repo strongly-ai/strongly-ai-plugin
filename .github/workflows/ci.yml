@@ -49,6 +49,13 @@ jobs:
       - name: The version is semver and every agent's manifests are what plugin.source.json gives (latest channel)
         run: sh scripts/build-manifests.sh --check --channel latest
 
+  openai-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The OpenAI directory package builds and keeps its rules (no hooks, one server, 5 and 3 review cases)
+        run: sh scripts/package-openai.sh "$RUNNER_TEMP/strongly-openai.zip"
+
   hook:
     runs-on: ubuntu-latest
     steps:

@@ -7,7 +7,7 @@
     "name": "Strongly.AI",
     "url": "https://strongly.ai"
   },
-  "homepage": "https://strongly.ai",
+  "homepage": "https://www.strongly.ai",
   "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
   "license": "MIT",
   "keywords": [
@@ -32,10 +32,10 @@
           "Interactive",
           "Write"
         ],
-        "websiteURL": "https://strongly.ai",
+        "websiteURL": "https://www.strongly.ai",
         "supportURL": "https://www.strongly.ai/support.html",
-        "privacyPolicyURL": "https://strongly.ai/legal/privacy.html",
-        "termsOfServiceURL": "https://strongly.ai/legal/terms.html",
+        "privacyPolicyURL": "https://www.strongly.ai/legal/privacy.html",
+        "termsOfServiceURL": "https://www.strongly.ai/legal/terms.html",
         "defaultPrompt": [
           "What is running in my Strongly projects?",
           "Why did my Strongly app's last deploy fail?",

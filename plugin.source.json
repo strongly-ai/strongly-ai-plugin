@@ -10,7 +10,7 @@
     "url": "https://strongly.ai"
   },
   "developerName": "StronglyAI, Inc.",
-  "homepage": "https://strongly.ai",
+  "homepage": "https://www.strongly.ai",
   "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
   "license": "MIT",
   "keywords": ["strongly", "deploy", "workspaces", "workflows", "agents", "mlops", "ai-gateway", "mcp"],
@@ -18,8 +18,8 @@
   "brandColor": "#0B1F3A",
   "documentationUrl": "https://docs.strongly.ai",
   "supportUrl": "https://www.strongly.ai/support.html",
-  "privacyPolicyUrl": "https://strongly.ai/legal/privacy.html",
-  "termsOfServiceUrl": "https://strongly.ai/legal/terms.html",
+  "privacyPolicyUrl": "https://www.strongly.ai/legal/privacy.html",
+  "termsOfServiceUrl": "https://www.strongly.ai/legal/terms.html",
   "starterPrompts": [
     "What is running in my Strongly projects?",
     "Why did my Strongly app's last deploy fail?",

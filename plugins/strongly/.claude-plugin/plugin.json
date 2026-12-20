@@ -6,7 +6,7 @@
     "name": "Strongly.AI",
     "url": "https://strongly.ai"
   },
-  "homepage": "https://strongly.ai",
+  "homepage": "https://www.strongly.ai",
   "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
   "license": "MIT",
   "keywords": [
@@ -22,8 +22,8 @@
   "icon": "./assets/icon.png",
   "documentationUrl": "https://docs.strongly.ai",
   "supportUrl": "https://www.strongly.ai/support.html",
-  "privacyPolicyUrl": "https://strongly.ai/legal/privacy.html",
-  "termsOfServiceUrl": "https://strongly.ai/legal/terms.html",
+  "privacyPolicyUrl": "https://www.strongly.ai/legal/privacy.html",
+  "termsOfServiceUrl": "https://www.strongly.ai/legal/terms.html",
   "engines": {
     "claude-code": ">=2.1.328"
   },

@@ -76,4 +76,7 @@ strongly setup claude                     # signs you in and adds the local tool
 
 - Support: https://www.strongly.ai/support.html
 - Documentation: https://docs.strongly.ai
-- Privacy policy: https://strongly.ai/legal/privacy.html
+
+## Privacy policy
+
+https://www.strongly.ai/legal/privacy.html
