@@ -239,7 +239,7 @@ started); a `202` carries `Location`. Ignored on start/stop/restart of an existi
 GET/PUT/PATCH/DELETE. The Python SDK sends a fresh key on every POST and reuses it
 on its retries.
 
-**Discovery.** List endpoints (`GET /api/v1/<resource>`) accept `limit`,
+**Discovery.** List endpoints (a `GET` on a collection, such as `GET /api/v1/apps`) accept `limit`,
 `cursor`, `sort` (`-createdAt,name`), and usually `q` (free-text search). Resource ids are opaque strings
 (for example `app-dk8s1o8gwr03`, `project-vHPyNBcx3RSxs6Nsv`, `yeqemejxnqn7it66n`):
 take them from a list or create response, never build or guess one, and pass them
@@ -328,7 +328,8 @@ Read the matching reference before doing detailed work in that area:
 | **Imprints** (installable skill + memory bundles) | `references/imprints.md` | `/library/imprints` |
 | **A/B testing** (compare registry models on live traffic + experiments) | `references/ab-testing.md` | `/mlops/ab-tests` |
 | **Avatars** (talking avatars: 3D, portrait, real-time lip-sync) | `references/avatars.md` | `/avatars` |
-| **Account, org, notifications, Inbox, GitHub connection** (profile, members, credits, invitations, alerts, messages agents such as STAN send the user and their forwarding by email and push, the GitHub token STAN reads repositories with) | `references/account.md` | `/me`, `/users`, `/organizations`, `/me/notifications`, `/me/inbox-messages`, `/me/inbox-forwarding`, `/me/github-connection` |
+| **Account, org, notifications, Inbox, GitHub connection** (profile, members, credits, invitations, alerts, messages agents such as STAN send the user and their forwarding by email and push, the GitHub token STAN reads repositories with and your own workspaces get as GH_TOKEN) | `references/account.md` | `/me`, `/users`, `/organizations`, `/me/notifications`, `/me/inbox-messages`, `/me/inbox-forwarding`, `/me/github-connection` |
+| **Operating what you built**: verify a deploy (build, rollout `reason`/`logTail`, health), fix a failed build from its logs, watch workflow runs (spans, dead letters, alert rules) and agents, rightsize from FinOps savings, test with saved test cases, push and open pull requests from a workspace | `references/operate.md` | `/apps/:id/build-status`, `/apps/:id/status`, `/workflows/-/executions`, `/finops/costs/savings`, `/workflows/:id/test-cases` |
 | Doing any of the above **in Python** (e.g. inside a workspace or a training script) | `references/python-sdk.md` | the `strongly` package (`pip install strongly-ai`) |
 
 Prefixes are a hint, not the contract: the reference for each area lists the exact
