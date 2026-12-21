@@ -1,35 +1,17 @@
 # .github/workflows/evals.yml
 #
-# The eval suite (plugins/strongly/evals) on every change to what decides
-# Claude's choices: the skills, the MCP server definition, the manifests and the
-# evals themselves. Each case runs with and without the plugin (the baseline
-# arm), on the model its prompt.md pins, judged by one pinned judge, against the
-# recorded MCP answers in evals/mocks; the run fails below the threshold.
-#
-# It calls a model, so it runs only when the repository variable PLUGIN_EVALS is
-# "on" (set it once a measured run's cost is approved), with the API key in the
-# ANTHROPIC_API_KEY secret and the spending ceiling for one run in the
-# PLUGIN_EVALS_MAX_USD variable. The results are kept as the run's artifact.
+# The eval suite (plugins/strongly/evals), run by hand only (Actions > evals >
+# Run workflow) while the skills, the MCP server definition, the manifests or
+# the evals change. It calls a model, so it never runs on a push, a pull request
+# or a schedule. Each case runs with and without the plugin (the baseline arm),
+# on the model its prompt.md pins, judged by one pinned judge, against the
+# recorded MCP answers in evals/mocks; the run fails below the threshold. It
+# needs the API key in the ANTHROPIC_API_KEY secret and the spending ceiling for
+# one run in the PLUGIN_EVALS_MAX_USD variable. The results are kept as the
+# run's artifact.
 name: evals
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'plugins/strongly/skills/**'
-      - 'plugins/strongly/evals/**'
-      - 'plugins/strongly/.mcp.json'
-      - 'plugins/strongly/.claude-plugin/plugin.json'
-      - 'plugins/strongly/hooks/**'
-      - '.claude-code-version'
-  pull_request:
-    paths:
-      - 'plugins/strongly/skills/**'
-      - 'plugins/strongly/evals/**'
-      - 'plugins/strongly/.mcp.json'
-      - 'plugins/strongly/.claude-plugin/plugin.json'
-      - 'plugins/strongly/hooks/**'
-      - '.claude-code-version'
   workflow_dispatch:
 
 permissions:
@@ -41,7 +23,6 @@ concurrency:
 
 jobs:
   evals:
-    if: vars.PLUGIN_EVALS == 'on'
     runs-on: ubuntu-latest
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

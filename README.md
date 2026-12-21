@@ -259,10 +259,11 @@ cloud's deploy, a local container's logs, a Kubernetes question, an unrelated
 question) load no Strongly skill and call no Strongly tool. Each case runs with
 and without the plugin and pins its model (`model:` in `prompt.md`).
 
-`.github/workflows/evals.yml` runs it on every change to the skills, the MCP
-server, the manifests, the hook or the evals, once the repository variable
-`PLUGIN_EVALS` is `on`, with the `ANTHROPIC_API_KEY` secret and a per-run
-ceiling in `PLUGIN_EVALS_MAX_USD`. By hand:
+It calls a model, so it runs only by hand, never on a push, a pull request or
+a schedule: run `.github/workflows/evals.yml` from Actions (it needs the
+`ANTHROPIC_API_KEY` secret and a per-run ceiling in `PLUGIN_EVALS_MAX_USD`)
+while the skills, the MCP server, the manifests, the hook or the evals change,
+or on your computer:
 
 ```bash
 claude plugin eval plugins/strongly --trust-plugin --no-publish --judge-model claude-haiku-5-5
