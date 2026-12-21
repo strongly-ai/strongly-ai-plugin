@@ -311,7 +311,7 @@ label }] }, argsHash }`; never a credential value), `allowedActions` (approval:
 | GET | `/me/inbox-messages/:id` | One message; reading it does not mark it read. STAN tool `get_inbox_message` | `inbox:read` |
 | PATCH | `/me/inbox-messages/:id` | JSON Merge Patch of `read`, `starred`, `archived` (booleans; a field left out stays; `null` or any other field is `400`); answers the message as stored. STAN tool `update_inbox_message` | `inbox:write` |
 | POST | `/me/inbox-messages/mark-all-read` | Mark every unread message read, archived ones too; answers `{ count }`. STAN tool `mark_all_inbox_messages_read` | `inbox:write` |
-| POST | `/me/inbox-messages/:id/respond` | Answer a `pending` ask: `{ action, argsHash, text?, linkToken? }`. `linkToken` (not a STAN tool parameter): the answer is given through a forwarded message's link, a tapped push or an email's Review link, whose `t` it is (`/inbox/<id>?t=<token>`); the decision is then recorded as `push-link` or `email-link` (a token of no send of this message to you is `404`). `action` is one of its `allowedActions`: `approve` (STAN runs the action; no `text`), `reject` (it does not; optional `text` is the reason STAN reads) or `reply` (`text` required: a question's answer, or for an approval a message instead of deciding, the action not run). `argsHash` is the message's `ask.argsHash`. The answer is the session's next message, as if typed in the chat. Takes an `Idempotency-Key` header (a retry with the same key and body gets the first answer). Answers the message `answered` with its `decision`. `400` malformed, an action not allowed, or a `credentials` message (entered only in the chat's secure form); `404` not yours; `409 invalid-state` already answered or superseded, `argsHash` mismatch, or the run no longer waits (then `superseded`, `run-ended`). STAN tool `respond_to_inbox_message` | `inbox:write` |
+| POST | `/me/inbox-messages/:id/respond` | Answer a `pending` ask: `{ action, argsHash, text?, inputs?, linkToken? }`. `linkToken` (not a STAN tool parameter): the answer is given through a forwarded message's link, a tapped push or an email's Review link, whose `t` it is (`/inbox/<id>?t=<token>`); the decision is then recorded as `push-link` or `email-link` (a token of no send of this message to you is `404`). `action` is one of its `allowedActions`: `approve` (STAN runs the action; no `text`), `reject` (it does not; optional `text` is the reason STAN reads) or `reply` (`text` required: a question's answer, or for an approval a message instead of deciding, the action not run). `argsHash` is the message's `ask.argsHash`. An approval whose ask has `inputs` (`[{ argument, label, min, max }]`: values the user chooses, none pre-filled, such as a scale-to-zero fix's idle minutes) is approved only with `inputs` giving each one as a whole number in range, e.g. `{ "scaleToZero.idleMinutes": 30 }` (`400` otherwise, and it stays pending); an email reply cannot carry them, so its Approve opens the message in the inbox. The answer is the session's next message, as if typed in the chat. Takes an `Idempotency-Key` header (a retry with the same key and body gets the first answer). Answers the message `answered` with its `decision`. `400` malformed, an action not allowed, or a `credentials` message (entered only in the chat's secure form); `404` not yours; `409 invalid-state` already answered or superseded, `argsHash` mismatch, or the run no longer waits (then `superseded`, `run-ended`). STAN tool `respond_to_inbox_message` | `inbox:write` |
 | POST | `/me/inbox-messages/:id/open-chat` | Where a message opens (Open in chat, Open run, Open review): `{ kind, stanSessionId?, agentId?, threadId?, workflowId?, governanceSubmissionId?, conversationDeleted, path }`. `kind` `stan` (a STAN session), `agent` (an agent conversation), `workflow` (a run's human request, decided in the workflow builder's run panel) or `governance` (a review, on the Reviews page) says which ids are set; `path` is the platform page. A conversation that was deleted, or none, is started again with its messages (`conversationDeleted: true` for a deleted one), and the messages that named it open the new one from then on. `404` not yours; `403` a deleted agent conversation whose agent you can no longer use. No STAN tool | `inbox:write` |
 
 STAN sends a message with its tool `send_inbox_message` (`subject` one plain
@@ -449,6 +449,13 @@ offers; the current session switches and new ones start on it), `learning`, `eve
 each turn's tool use, part of the user's turn) is on until turned off; suggestions and the
 heartbeat are off until turned on. The heartbeat itself is `GET` / `PATCH /stan/heartbeat`.
 
+STAN's own numbers, for admins (scope `stan:execute`): `GET /stan/quality?from=&to=` (ISO 8601;
+the last 30 days by default) answers `{ from, to, organizations }`, each organization the caller
+administers (a platform admin: every one their access reaches) with `runs` (`total`, `byStatus`),
+`ratings` (`up`, `down`), `steers`, `reverts`, `failingTools` (`toolName`, `calls`, `failures`) and
+`evals` (`runs`, `latest`). Counts only; spend is in the AI gateway's analytics. `403` for a
+non-admin. The page is Admin > STAN quality.
+
 A user's STAN sessions (scope `stan:execute`, the caller's own only; another user's is `404`):
 `GET /stan/sessions?q=` finds sessions by name or by anything said in them; `PATCH
 /stan/sessions/:id` `{ "name" }` names one; `GET /stan/sessions/:id/runs` gives each run's tokens
@@ -475,6 +482,12 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
   -d '{"approvals":{"askBefore":{"effects":["delete"],"tools":[]},"autonomousDeletes":"refuse"}}' \
   "$BASE/stan/settings" | jq '.data.approvals'
 ```
+
+STAN's knowledge bases are the same settings' `knowledgeBaseIds`: the user's knowledge bases
+STAN reads (none until set; Profile > Preferences, Knowledge). `PATCH` sets the complete list
+(`[]` detaches them all); each must be one the user may use (`404` otherwise), and STAN checks
+each again on every read through `POST /library/knowledge-bases/search` and the other reader
+routes (`references/agents.md` section 8).
 
 A STAN run that holds a call reads `awaiting_approval` with `pendingApproval` (`question`,
 `toolName`, `arguments`, `toolCallId`): `POST /stan/runs/:id/approve` (the next run runs the

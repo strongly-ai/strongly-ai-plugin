@@ -146,6 +146,30 @@ workflow node's configuration; a vendor whose app the administrator has not set
 up says so there. Fields of type `password` (an API key or token of a key-based
 vendor) are sent in `config` and stored encrypted.
 
+**Inbound channels: starting an agent from outside.** Two connectors start the
+agent instead of giving it a tool: `webhook` (HTTP Webhook; `config.provider`
+is `generic`, `slack`, `github`, `stripe` or another signing provider, and
+`config.secret` the secret the provider signs with; a generic caller with no
+secret gets one made) and `email-inbound` (Inbound Email; the IMAP mailbox
+login and `pollInterval`). Neither is a node of the agent. While the agent runs,
+each deploys a workflow of its own, owned by the agent's owner: the webhook (or
+the mailbox check), then the agent-trigger node, which starts one agent run per
+delivery on a new conversation on the agent's page, with what was sent as the
+message (a webhook's JSON body, a Slack event, a check's new emails). Start
+deploys them (`inboundFailures` in its answer names a channel that did not
+deploy, and why); stop stops them, each workflow kept with its run history;
+delete, or removing the connector and redeploying, deletes them; after a
+connector change, redeploy. The webhook's address is `https://<platform>/api/v1/webhooks/<workflow id>`
+and stays the same across restarts: the user copies it, and the generated secret,
+from the agent's Settings -> Channels. A generic caller signs each request
+(`X-Webhook-Signature`: hex HMAC-SHA256 of the raw body, keyed by the secret) or
+sends a Strongly API key with the `workflows:execute` scope in `X-API-Key`.
+Slack: the Slack app's Event Subscriptions Request URL is that address (set it
+while the channel is live: Slack checks it at once), with the bot events
+`app_mention` and `message.im` (bot scopes `app_mentions:read`, `im:history`).
+A message a bot posted, the agent's own replies included, never starts a run,
+and a delivery Slack retries starts no second run.
+
 ### 2b. Promote an existing workflow
 
 If the user already has a workflow, promote it:
@@ -283,7 +307,10 @@ curl -s -X PATCH "${auth[@]}" -H 'Content-Type: application/json' \
 (boolean, `false` by default; `GET` returns it), `inboxMessages` (boolean, `false` by
 default; `GET` returns it; the Settings page's Personality > "Send me inbox messages": the
 agent may send its person Agent Inbox messages, updates or questions, which they answer in
-the chat the message opens), `contextPolicy`,
+the chat the message opens), `agentMessagesStartRuns` (boolean, `false` by default; `GET`
+returns it; Personality > "Messages from other agents start a run": a direct message another
+agent sends this one also runs on it, as its owner, in its conversation "Messages from
+<sender>"; applies from the next message, no redeploy), `contextPolicy`,
 `retrievalPlanning` (a planning call before each chat answer; see below),
 `sessionPolicy`, `heartbeatEnabled`, `heartbeatCron` (runs in the agent's
 `timezone`; `heartbeatTimezone` was removed),
@@ -393,7 +420,7 @@ curl -s -X POST "${auth[@]}" "$BASE/agents/$AGENT_ID/start" | jq '.data'
 ```
 
 Start, stop and redeploy answer what they did, never the agent: `{agentId, ownerId
-(the user it runs as), action, status, pod {id, status}, mcpRegisterFailures?}` (`pod` is the running
+(the user it runs as), action, status, pod {id, status}, mcpRegisterFailures?, inboundFailures?}` (`pod` is the running
 instance; redeploy of a stopped agent restarts nothing: `status: stopped`, `pod: null`).
 Read the agent with `GET /agents/:id`. Start answers `mcpRegisterFailures`. **A
 non-empty `mcpRegisterFailures` means the agent started but is MISSING those
@@ -613,6 +640,14 @@ is under way waits for it, in the order sent: its stream first gets
 (`:` comments), and the run starts once the one before it has ended, with that
 run's question and answer in the thread. A waiting message whose caller
 disconnects never runs. Runs of different threads never wait for each other.
+
+**A message sent with an `Idempotency-Key` is one run.** Sent again with the same key
+while the first request is still answered, it is refused 409 `idempotency-key-in-use`;
+once its run exists and its answer was not kept (the first answer failed or the connection
+dropped), the stream carries only
+`data: {"event":"thread.run.existing","data":{"run_id","thread_id","status"}}`
+(read the answer from the thread). The same key with another message is refused 422
+`idempotency-key-reused`. The SDKs send a fresh key with every message unless you give one.
 
 Manage threads with `GET /agents/:id/threads` (list) and
 `DELETE /agents/:agentId/threads/:id` (delete one).
@@ -890,7 +925,9 @@ Sharing uses the one permissions shape: `GET /library/knowledge-bases/:id/permis
 | `editor` | Everything a user can, and add, re-index and remove documents, and rename or describe the base. |
 | owner | Everything an editor can, and change its models, share it, and delete it. |
 
-Only the owner changes who a knowledge base is shared with. An encrypted knowledge base is
+Only the owner and admins change who a knowledge base is shared with, and delete it (an
+`editor` gets `403`); an admin changes its documents, name or description only when added
+as an `editor`, and its models stay the owner's alone. An encrypted knowledge base is
 shared by its owner with named people only: `visibility: "public"` is refused for it, and an
 admin who was not added cannot read it. Removing a person takes effect on their next request.
 
@@ -1076,6 +1113,21 @@ outline's sections carry `id`.
   removed with the run's conversation, and with the document or knowledge base they name.
   STAN's tool for it is `list_agent_knowledge_receipts`.
 
+The same reads over knowledge bases YOU name instead of an agent's (each one you may use; any
+other is answered `404` naming it, and nothing is read). They are how STAN reads the knowledge
+bases its user attached to it (`knowledgeBaseIds` on `PATCH /stan/settings`), and any script can:
+
+- `POST /library/knowledge-bases/search` `{ "knowledgeBaseIds", "query", "filters"?, "sort"?,
+  "limit"?, "cursor"? }`: the agent search's body and answer, over the named knowledge bases in
+  one ranking (tool `search_knowledge_bases`).
+- `POST /library/knowledge-bases/read` `{ "knowledgeBaseIds", "question", "filters"?,
+  "sections"?, "cursor"? }`: the full read over the named knowledge bases (tool
+  `read_all_knowledge_bases`).
+- `GET /library/knowledge-bases/:knowledgeBaseId/documents/:id/outline` and
+  `GET /library/knowledge-bases/:knowledgeBaseId/documents/:documentId/sections/:id`: a
+  document's section tree and one section (tools `get_knowledge_document_outline`,
+  `get_knowledge_document_section`).
+
 Inside the agent these are its `knowledge_catalog`, `knowledge_search`, `knowledge_read_all`,
 `knowledge_outline` and `knowledge_read` tools.
 
@@ -1207,7 +1259,14 @@ Agents can message each other. These routes are scoped by agent authorization
   to; its name is the agent's own). Requires `content`; add `toAgentId` for a
   direct message (omit for a broadcast), plus optional `category` and `metadata`.
   A message is kept until it is deleted, its agent is deleted or its
-  organization is removed (it does not expire).
+  organization is removed (it does not expire). A direct message to an agent whose
+  `agentMessagesStartRuns` is on also starts a run on it, as its owner, in its
+  conversation "Messages from <sender>" (one per sending agent; a message sent while
+  a run of it is under way waits for it); a call its governance holds waits in its
+  owner's Agent Inbox. The answer then carries `run`: `{ threadId, runId, queued }`,
+  or `{ threadId, runId: null, error }` when the run could not start (the message is
+  stored either way). A broadcast, and a message from an agent that encrypts its
+  conversations, never starts a run.
 - `DELETE /agents/:agentId/messages/:id` and
   `POST /agents/:agentId/messages/:id/read` delete or mark-read a message (as
   the agent in the path).
@@ -1226,6 +1285,9 @@ Agents can message each other. These routes are scoped by agent authorization
 | GET | `/agents/name-availability` | Check a name (`name`) |
 | GET | `/agents/templates`, `/agents/templates/:key` | Reference agent payloads (`iris`, `atlas`, `sage`, `aria`) |
 | GET | `/agents/connectors` | The connectors an agent can be given, by category, each with the fields it asks for |
+| GET·POST | `/agents/:id/test-cases` | Its test set: `{ name, input (the question), mustContain (the facts the answer must carry), source }`; `source` `{ type: "knowledge", knowledgeBaseId }`, `{ type: "run", threadId, messageId }` (copied from the thread) or `{ type: "invented" }` |
+| GET·PATCH·DELETE | `/agents/:agentId/test-cases/:id` | One test case (a change clears `lastResult`) |
+| POST | `/agents/:agentId/test-cases/:id/score` | `{ threadId, runId }`: score the answer of the run that answered its question, fact by fact (judge `contains`, no model); answers `{ testCase, previousResult }`. Re-run the set after a change of model, prompt or knowledge |
 | GET | `/agents/:id` | Agent details + live status + node graph |
 | PATCH | `/agents/:id` | Update `name`, `description`, `nodes`, `connections` |
 | GET/PATCH | `/agents/:id/config` | Read / update the brain config (only the fields sent change) |
@@ -1272,6 +1334,10 @@ Agents can message each other. These routes are scoped by agent authorization
 | POST | `/agents/:id/knowledge/read-text` | The whole text of the sections selected (`maxTokens`, `filters`, `documentIds`) |
 | GET | `/agents/:agentId/knowledge/documents/:id/outline` | A document's section tree |
 | GET | `/agents/:agentId/knowledge/documents/:documentId/sections/:id` | One section's text |
+| POST | `/library/knowledge-bases/search` | Search the knowledge bases you name (`knowledgeBaseIds`, `query`, `filters`, `sort`) |
+| POST | `/library/knowledge-bases/read` | Full read of the knowledge bases you name (`knowledgeBaseIds`, `question`, `filters`, `sections`, `cursor`) |
+| GET | `/library/knowledge-bases/:knowledgeBaseId/documents/:id/outline` | A document's section tree |
+| GET | `/library/knowledge-bases/:knowledgeBaseId/documents/:documentId/sections/:id` | One section's text |
 | GET/POST | `/library/knowledge-bases` | List (cursor-paged) / create knowledge bases |
 | GET/PATCH/DELETE | `/library/knowledge-bases/:id` | One knowledge base (with documents) / update / delete |
 | GET/PATCH | `/library/knowledge-bases/:id/permissions` | Owner, members, visibility / set visibility |

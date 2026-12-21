@@ -407,7 +407,9 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/apps/$AP
 
 Lifecycle: `GET /apps` · `GET /apps/stats` · `GET/PATCH /apps/:id` · `PUT /apps/:id/env` ·
 `GET/PATCH /apps/:id/permissions` + `…/permissions/members` · `POST /apps/:id/start|stop|restart` ·
-`GET /apps/:id/logs` · `GET /apps/:id/log-stream` · `GET /apps/:id/metrics` · `GET /apps/:id/time-series` · `DELETE /apps/:id`.
+`GET /apps/:id/logs` · `GET /apps/:id/log-stream` · `GET /apps/:id/pod` · `GET /apps/:id/metrics` · `GET /apps/:id/time-series` · `DELETE /apps/:id`.
+
+`GET /apps/:id/pod` (`apps:read`) says what runs the app now: `phase`, `restartCount`, each container's `lastTerminated` `reason` (such as `OOMKilled`, out of memory) and `pendingReasons` (no machine has room, an image or mount problem). `404` when it has no worker (stopped, scaled to zero). Read it when an app is stuck starting or restarts.
 
 To watch a log live, follow `GET /apps/:id/log-stream` (agents: `/agents/:id/log-stream`, runs:
 `/workflows/-/executions/:id/log-stream`): Server-Sent Events, each line once with an `id`; on a
@@ -564,7 +566,7 @@ curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/users/invitations/$INVITATION_I
 curl -s -X DELETE "${auth[@]}" "$BASE/apps/$APP_ID/users/invitations/$INVITATION_ID"       # 204, revoked; its link stops working
 
 # Usage (the platform's own count of proxied requests; range 7d | 30d | 90d)
-curl -s "${auth[@]}" "$BASE/apps/$APP_ID/analytics?range=30d"          # summary, per day, session lengths, starts by weekday/hour
+curl -s "${auth[@]}" "$BASE/apps/$APP_ID/analytics?range=30d"          # summary, per day, session lengths, starts by weekday/hour, traffic (requests by status class, serverErrorRate, latencyP50Ms/P95Ms per day)
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/analytics/users?range=30d&sort=-minutes&limit=50"  # who used it: sessions, minutes, requests, lastSeen
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID?include=analytics&range=30d"  # detail with the summary
 ```

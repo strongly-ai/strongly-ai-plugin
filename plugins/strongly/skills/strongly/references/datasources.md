@@ -77,6 +77,16 @@ connection test refuse (`400 validation-error`, naming each problem) a field the
 does not have (e.g. `bucket` for S3, whose field is `bucketName`) or a missing
 required one.
 
+**TLS.** Every connection to a data source (its test, metadata, columns and queries) verifies
+the server's certificate: against the data source's CA when it names one, else the public roots.
+Nothing connects unverified. SQL types (the PostgreSQL family, `mysql`, `mssql`, `questdb`;
+`redshift`, which is always TLS) take, with `ssl: true`, `sslCa` (the PEM of the CA that signed a
+server certificate no public authority signed) and `sslCert` / `sslKey` (a client certificate and
+key). They are stored encrypted and never returned by list or get. A certificate that cannot be
+verified answers `400 certificate-unverified` (the test: its `message`), saying to add the CA in
+`sslCa`, that the CA given did not sign it, or that the server's certificate is expired or for
+another host: ask the user for the CA PEM; never turn verification off.
+
 ---
 
 ## 3. Create, list, get, update, delete
@@ -163,6 +173,22 @@ shape:
 curl -s "${auth[@]}" "$BASE/data-sources/$DS_ID/metadata"                       # tables/collections
 curl -s "${auth[@]}" "$BASE/data-sources/$DS_ID/table-columns?table=orders&schema=public"
 curl -s "${auth[@]}" "$BASE/data-sources/$DS_ID/objects?prefix=exports/"        # object store
+```
+
+### Ask the data (read-only)
+
+PostgreSQL-family (`postgres`, `timescaledb`, `greenplum`, `pgvector`, `supabase`,
+`cockroachdb`) and `mysql` data sources can be queried read-only, once their owner marks them
+read-only (`readOnlyCredentials: true` on create or `PATCH`: the credentials are a login the
+database does not let write). The query runs in a read-only transaction; the data source is
+named by id only (a body with a host, port, database or login is refused). Answers are cursor
+pages: `data` the rows, `meta.columns`, `meta.total`, `meta.nextCursor`.
+
+```bash
+curl -s "${auth[@]}" -X POST "$BASE/data-sources/$DS_ID/query" \
+  -H 'Content-Type: application/json' -d '{"sql": "SELECT id, status FROM orders ORDER BY id", "limit": 100}'
+curl -s "${auth[@]}" "$BASE/data-sources/$DS_ID/table-rows?table=orders&schema=public"     # sample rows, paged
+curl -s "${auth[@]}" "$BASE/data-sources/$DS_ID/table-profile?table=orders&schema=public"  # counts, nulls, distinct, min/max
 ```
 
 ---
@@ -286,6 +312,9 @@ Data sources:
 | GET | `/data-sources/:id/metadata` | List tables/schemas/collections |
 | GET | `/data-sources/:id/table-columns` | Introspect one table's columns (`table` required) |
 | GET | `/data-sources/:id/objects` | Browse an object-storage bucket (`bucket`, `prefix`) |
+| POST | `/data-sources/:id/query` | Read-only SQL query, rows a page at a time (`sql`, `limit`, `cursor`; read-only data sources only) |
+| GET | `/data-sources/:id/table-rows` | A table's rows, paged (`table`, `schema`, `limit`, `cursor`) |
+| GET | `/data-sources/:id/table-profile` | A table's column profile (`table`, `schema`) |
 | GET | `/data-sources/:id/credentials` | Decrypted credentials (sensitive) |
 | GET/PATCH | `/data-sources/:id/permissions` | Who can reach it / set `visibility` |
 | POST | `/data-sources/:id/permissions/members` | Share with a user (`userId`, `role`) |
@@ -321,6 +350,7 @@ Data Forge:
 ## Checklist
 - [ ] Data source (external, you bring credentials) vs addon (platform-provisioned) chosen correctly; addons live in `references/addons.md`.
 - [ ] `type` is the vendor key from Section 2 (`postgres`, not `postgresql`); `credentials` shape matches the type.
+- [ ] A private-CA SQL server: its CA PEM in `sslCa` (with `ssl: true`); a `certificate-unverified` answer is fixed with the right CA, never by skipping verification.
 - [ ] After create or a credential change, run `POST /data-sources/:id/test` and report the real result; do not claim connected on a failed probe.
 - [ ] Introspect with `metadata` then `table-columns` (databases) or `objects` (object stores) before a workflow reads from the source.
 - [ ] Credentials never pasted into app configs or nodes; wire the data source **id** (via `dataSources` -> `STRONGLY_SERVICES`, see `references/apps.md`).

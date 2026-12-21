@@ -118,7 +118,9 @@ except RateLimitError as e:
 ```
 
 Others include `AuthenticationError`, `PermissionDeniedError` (map to a missing
-API-key scope), `ConflictError`, `InternalServerError`.
+API-key scope), `ConflictError`, `InternalServerError`, and `CertificateUnverifiedError`
+(a `ValidationError`, 400 `certificate-unverified`: a data source's server certificate could
+not be verified; put the CA that signed it in the data source's `sslCa`).
 
 - **Idempotency.** Every POST carries an `Idempotency-Key` (a fresh UUID per call,
   or `idempotency_key=` on `workflows.execute` and `workspaces.execute`); the SDK's
@@ -350,6 +352,12 @@ for event in client.apps.follow_logs(app.id, lines=0):   # live; reconnects itse
 client.apps.deploy_upload_resumable(app.id, "bundle.zip", deploy_when_built=True)
 client.volumes.upload_file_resumable(vol_id, "big.parquet", "datasets/big.parquet",
                                      on_progress=lambda p: print(p.bytes_sent, p.total_bytes))
+# A CSV or Parquet data file read as a table, a page of rows at a time (columns, total, rows, next_cursor)
+table = client.volumes.read_data_table(vol_id, "datasets/big.parquet", limit=100)
+# A STAN artifact (every file attached to a STAN message is one) saved into a volume (bytes never pass
+# through the model); a CSV, XLSX or Parquet artifact read as a table first, a page at a time
+table = client.stan.read_artifact_table(artifact_id, sheet="Q2", limit=100)
+client.volumes.save_artifact(vol_id, artifact_id, path="datasets/upload.csv")
 
 # Addons (managed Postgres/Redis/Mongo/...)
 addon = client.addons.create(label="my-postgres", type="postgresql",
@@ -358,8 +366,10 @@ client.addons.start(addon.id)
 creds = client.addons.credentials(addon.id)  # host, port, database
 
 # Data sources (connect external stores)
-ds = client.datasources.create(name="prod-warehouse", type="postgresql",
-                               credentials={"host": "db.example.com", "port": 5432})
+ds = client.datasources.create(name="prod-warehouse", label="Prod warehouse", type="postgres",
+                               credentials={"host": "db.example.com", "port": 5432, "database": "app",
+                                            "username": "reader", "password": pw, "ssl": True,
+                                            "sslCa": ca_pem})  # sslCa: only for a private CA
 client.datasources.test_connection(ds.id)
 schema = client.datasources.metadata(ds.id)
 
@@ -423,8 +433,15 @@ STAN is not under governance: `client.stan_settings.update_approvals(ask_before=
 set; read them on `client.stan_settings.personality().approvals`). A STAN run that holds a call
 reads `awaiting_approval` with `pending_approval`; answer with `client.stan.approve_run(run_id)`
 (the next run runs the stored call first) or `client.stan.reject_run(run_id)`.
+An admin reads STAN's own numbers per organization with `client.stan_settings.quality(from_=..., to=...)`
+(a `StanQualityOverview`; the last 30 days when no period is given).
 `client.agents.update_config(agent_id, inbox_messages=True)` lets the agent send its person
 Agent Inbox messages (updates or questions); off by default.
+`client.agents.update_config(agent_id, agent_messages_start_runs=True)` makes a direct message
+from another agent also start a run on it (off by default); `client.agent_messages.send(...)`
+then answers its `run` (`thread_id`, `run_id`, `queued`, `error`).
+`client.agents.chat(..., idempotency_key="msg-42")` makes a resent message start no second run:
+its stream then yields only `thread.run.existing` (`run_id`, `thread_id`, `status`).
 
 Read what a run did after the fact, with no need to capture its stream (the same methods,
 awaited, on the async client's `client.agents`):
