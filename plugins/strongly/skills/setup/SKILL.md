@@ -27,6 +27,13 @@ set the company's own. Call `get_current_user` on the `strongly` MCP server.
   address: in Claude Code the plugin's **Strongly address** in `/config` (or
   `claude plugin configure strongly`), then restart; in other assistants
   `strongly setup <assistant> --server <url>`.
+- The `strongly` server failed to connect with an HTTP error that is not a
+  sign-in (404, 405, a 5xx, or the address does not answer): the address does
+  not serve Strongly's MCP server. Signing in again will not help. Report the
+  address and the error. The next step is to check the address is the one the
+  user opens Strongly at (Claude Code: the plugin's **Strongly address** in
+  `/config`, then restart); if it is, that Strongly is older than its MCP
+  server (an administrator updates it under Platform > Version) or is down.
 - It answers 403 or says the connection was revoked: the connection was
   disconnected in Strongly (Profile > Connected AI apps) or an administrator
   turned AI clients off. The next step is to sign in again; if that is refused
