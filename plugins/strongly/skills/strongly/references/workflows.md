@@ -723,8 +723,10 @@ Wiring rules (the graph is validated at save/deploy and at session start):
 
 ```bash
 # Deploy (202; poll the deployments list until status is "deployed").
+# No idle end or session length cap unless set: add idleTimeoutSeconds /
+# maxSessionDurationSeconds only when the user wants one.
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
-  -d '{"idle_timeout_seconds":300,"max_session_duration_seconds":3600,"autoscaling":{"enabled":false}}' \
+  -d '{"autoscaling":{"enabled":false}}' \
   "$BASE/streaming-workflows/$WID/deploy"
 curl -s "${auth[@]}" "$BASE/streaming-workflows/$WID/deployments" | jq '.data[] | {status, ephemeral}'
 
@@ -745,10 +747,11 @@ curl -s -X DELETE "${auth[@]}" "$BASE/streaming-sessions/$SID"
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/streaming-workflows` · `/streaming-workflows/:id` | List / get streaming workflows |
-| POST | `/streaming-workflows/:id/deploy` | Deploy (202; validates the graph first; body `cpu`+`memory` (or neither: sized from the nodes), `disk`, `gpu` (string), `gpu_type`, `useSpot` + `spotFallback` (spot capacity, as batch deploy), `idle_timeout_seconds` 60-86400, `max_session_duration_seconds` 300-604800, `max_concurrent_sessions` 1-10000, `autoscaling` `{enabled, min_replicas 0-20, max_replicas 1-50, target_sessions_per_pod 1-100, scale_down_cooldown_seconds 60-900}`; omitted settings keep the previous deploy's) |
+| POST | `/streaming-workflows/:id/deploy` | Deploy (202; validates the graph first; body `cpu`+`memory` (or neither: sized from the nodes), `disk`, `gpu` (string), `gpuType`, `useSpot` + `spotFallback` (spot capacity, as batch deploy), `idleTimeoutSeconds` 60-86400, `maxSessionDurationSeconds` 300-604800, `maxConcurrentSessions` 1-10000 (each a limit only when set: none by default; `null` removes one set before; with no length cap, a redeploy ends each live session: the socket closes 1012 with reason `workflow_redeployed` and the client opens a new session), `autoscaling` `{enabled, minReplicas 0-20, maxReplicas 1-50, targetSessionsPerPod 1-100, scaleDownCooldownSeconds 60-900}`; omitted settings keep the previous deploy's) |
 | POST | `/streaming-workflows/:id/undeploy` | Tear down; return to draft |
 | GET | `/streaming-workflows/:id/deployments` · `/sessions` | Deployments (`status` deploying / deployed / undeploying / undeployed / failed; `ephemeral: true` rows are builder test workers) / sessions for a workflow |
 | POST | `/streaming-sessions` | Start a session (`workflowId` required, `mode` production / draft); returns `sessionId`, `wsUrl`, `wsToken` (and `publicWsUrl` when called from inside the platform) |
+| POST | `/streaming-sessions/:id/refresh` | A fresh `wsToken` for a live session, from its current one (body `wsToken`); a session with no length cap starts with a short-lived token the client keeps fresh while the session is live. 409 `session_ended` / `workflow_undeployed` once it can no longer be used; answers like start |
 | GET | `/streaming-sessions` · `/streaming-sessions/:id` | List / get sessions (a `failed` session's `failure_reason` says why: `deployment_failed` = its worker could never start, and the session fails at once instead of waiting in `pending`; the reason, in plain words, is in the last `state_history` entry) |
 | GET | `/streaming-sessions/:id/status` | Live deployment readiness (gate on `deployment.health.replicas.ready >= 1`) |
 | POST | `/streaming-sessions/:id/inject` | Inject a text message (`text` required, `role`) |

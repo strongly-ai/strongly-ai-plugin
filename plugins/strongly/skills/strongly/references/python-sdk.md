@@ -227,8 +227,12 @@ Streaming Workflows guide). Sessions are long-lived, so you deploy once then ope
 sessions against the deployment:
 
 ```python
-client.streaming.deploy(workflow_id="wf-voice-agent", idle_timeout_seconds=300,
-                        max_session_duration_seconds=3600)
+# No idle end or session length cap unless you set one
+# (idle_timeout_seconds, max_session_duration_seconds).
+client.streaming.deploy(workflow_id="wf-voice-agent")
+# With no length cap the session's ws_token is short-lived: keep it fresh
+# while the session is live with
+# client.streaming.refresh_session_token(session_id, ws_token).
 
 session = client.streaming.start_session(
     workflow_id="wf-voice-agent",
@@ -338,7 +342,7 @@ app = client.apps.create(name="my-service", image="python:3.11", port=8000)
 client.apps.deploy(app.id)
 status = client.apps.status(app.id)          # poll until status.rollout.status is "complete" or "failed"
 # failed: status.rollout.reason says why, status.rollout.rolled_back_to the version still serving
-logs = client.apps.logs(app.id, lines=100)
+page = client.apps.logs(app.id, limit=100)   # newest 100 lines; cursor=page.next_cursor reads older
 for event in client.apps.follow_logs(app.id, lines=0):   # live; reconnects itself (also agents, executions)
     print(event.pod, event.message)
 # A large bundle or file over a connection that may drop: resumable, each part checked by
