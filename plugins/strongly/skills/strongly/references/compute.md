@@ -3,14 +3,14 @@
 Strongly **compute** is managed infrastructure a user runs interactively or wires
 into their work: **workspaces** (a JupyterLab, VS Code, RStudio or custom IDE),
 saved **environments** (a size, and optionally a custom image), attached
-**compute clusters** (Ray, Dask, Spark), **node pools** (pre-warmed capacity per
-workload), **volumes** (a project's volume: a git code half plus a per-file
+**compute clusters** (Ray, Dask, Spark), **node pools** (the machines each kind
+of workload runs on), **volumes** (a project's volume: a git code half plus a per-file
 versioned data half; a volume created as shared: the data half only), and
 **code sessions** (a coding-assistant CLI driven over a workspace terminal).
 
 Read this when the task is: creating or starting a workspace, sizing it from a
-saved environment or a custom image, attaching a distributed cluster, pre-warming
-nodes for a workload, creating or sharing a volume (volumes mount automatically,
+saved environment or a custom image, attaching a distributed cluster, finding
+what machines a workload may run on, creating or sharing a volume (volumes mount automatically,
 there is no attach step), or running
 Claude Code / Codex in a workspace through a code session.
 
@@ -59,7 +59,7 @@ take their share out of it).
 | `PATCH /workspaces/:id` | `workspaces:write` | Update `name`, `description`, its services (`addons`, `dataSources`, `aiGateways`, `mlModels`, `workflows`, `featureStores`, `agents`; each add-on's and data source's Python client is installed at start), `codingAssistants` (at most one), `skillIds` and `assistantModelId` (Cline's model) (from the next start or restart), or `environmentVariables` (before its first start). `workspaceVolumeSize` (e.g. `"40GB"`) grows the persistent `/workspace` disk at any time, in any status (`stopped` and `error` too); it never shrinks: a size not larger than the current one is `400`, and so is any size on a workspace on a compute cluster (it has no fixed disk: its shared storage grows as it is used). While the disk grows the workspace carries `diskGrowth` `{ to, since, waiting }` (absent once it has the size), and another size meanwhile is `409`. A workspace whose disk filled up is recovered by growing it. CPU, memory, GPU, IDE and image are fixed at create. |
 | `DELETE /workspaces/:id` | `workspaces:write` | Delete. |
 | `POST /workspaces/:id/start` | `workspaces:write` | Start a stopped workspace. A CPU size larger than every machine its pool may start is refused `400`, naming the largest size that runs in CPU and memory (`GET /compute/pools`). |
-| `POST /workspaces/:id/stop` | `workspaces:write` | Stop a running workspace. |
+| `POST /workspaces/:id/stop` | `workspaces:write` | Stop a workspace that is running, starting or in error. |
 | `POST /workspaces/:id/restart` | `workspaces:write` | Restart. |
 | `GET /workspaces/:id/status` | `workspaces:read` | Live status (poll this until running). |
 | `GET /workspaces/:id/metrics` | `workspaces:read` | CPU / memory usage. |
@@ -175,7 +175,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' \
 
 ---
 
-## 4. Node pools (pre-warmed compute)
+## 4. Node pools
 
 GPU types come from the admin Compute selection: `GET /compute/gpu-options`
 (`compute:read`, any user; STAN `list_gpu_options`, SDK `client.compute.list_gpu_options()`)
@@ -195,9 +195,10 @@ the scheduler's reasons). On a multi-tenant install anyone but a platform admin 
 organizations' load). Use it to confirm machines scaled down or why a workload waits. What runs
 one resource now: `GET /workspaces/:id/pod`, `/apps/:id/pod`, `/addons/:id/pod`,
 `/ai-gateway/models/:id/pod`, `/mlops/models/:id/pod`, `/avatars/:id/pod`,
-`/workflow-tools/:id/pod`, `/jobs/:jobId/executions/:id/pod`. A
-workspace runs in `user-workspaces`, a job run in `user-jobs` (`ai` with a GPU, `general`
-on spot).
+`/jobs/:jobId/executions/:id/pod`. A
+workspace runs in `user-workspaces`, a job run in `user-jobs`, an app in
+`user-apps`, an add-on in `user-addons`, an agent in `user-agents`, a workflow in
+`user-workflows`, a CPU model in `ai-cpu`; anything with a GPU runs in `ai`.
 
 **Sizes are the whole workload.** The CPU, memory, GPU count and disk set on a workspace,
 job, app, add-on, self-hosted model, fine-tuning run or deployed workflow are its WHOLE size.
@@ -574,7 +575,6 @@ DB attached to a session-deployed app needs the connect-then-redeploy step above
 - [ ] Custom-image environments: poll `GET /environments/:id` for `build_status: "success"` before binding.
 - [ ] Attach a Ray / Dask / Spark cluster via the `cluster` object on `POST /workspaces`, not a separate endpoint.
 - [ ] A size is the whole workload (helpers come out of it); check `GET /compute/pools` `allowedSizes` (`maxCpu`, `maxMemoryGib`, `maxDiskGib`, `maxGpus`) before a large size, since a bigger one is refused 400.
-- [ ] Pre-warm a pool with a valid `workloadType` and `count` in 1-5.
 - [ ] Volumes: a project's volume has a git code half and a per-file versioned data half and is created with its project; a shared volume holds data only (create with `name` and `scope: "shared"`, no `code`). Code is written only in the project's own volume. A project's volume is used only in its own project (a grant lets people work with it there, never elsewhere); a shared volume is usable anywhere (any project's workspaces and jobs, apps, fine-tuning, AutoML, Data Forge) by its owner and the people it is shared with. Every workspace mounts its project's volume at `/volumes/local/<name>/{code,data}` and the shared volumes chosen for it (`sharedVolumeIds`) at `/volumes/shared/<name>/data` (plus a read-only `code/` only for a volume kept from a deleted project) on its next start.
 - [ ] Code sessions: give the coding agent each task as one command (`POST /workspaces/:id/execute` with `claude -p` / `codex exec`), run the project's tests the same way until they pass, then deploy via `/code-sessions/:id/deploy` (the same app every time; the first deploy gives the app's size, `environmentId` or `cpu` + `memory`); login uses the user's own account; see `references/apps.md`.
 - [ ] A code-session deploy wires NO services: to add a database afterwards, add the addon id to the app (`connect/:appId` or `PATCH /apps/:id {addons}`) AND redeploy so `STRONGLY_SERVICES` regenerates; or declare it up front (`/apps/upload` `metadata={"addons":[...]}`, or `deploy.json` for a wizard deploy). The app reads the connection from `STRONGLY_SERVICES`.

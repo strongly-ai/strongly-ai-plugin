@@ -582,7 +582,7 @@ the queue itself (an sqs-dest / rabbitmq-dest / kafka-dest node), not through th
 | GET | `/workflows/:id/status` | Deployment status, pod/replica health, and the `invocation` block |
 | POST | `/workflows/:id/stop` | Scale to zero, $0 cost, deployment preserved (202) |
 | POST | `/workflows/:id/start` | Scale a stopped workflow back up (202; `replicas`) |
-| POST | `/workflows/:id/undeploy` | Tear down the pod |
+| POST | `/workflows/:id/undeploy` | Tear down the pod, or the schedule. This is how a scheduled workflow is stopped (`/stop` answers 409: it has no pod to scale) |
 | PATCH | `/workflows/:id` | Set the workflow `status` (`draft`, `active`, `paused`), with any other field |
 | GET · PUT | `/workflows/:id/lifecycle` | Get / set the lifecycle policy (`always-on`, `idle-shutdown`, `on-demand`, `scheduled-window`; PUT takes `type`, `idleTimeoutMinutes`, `schedule`) |
 | GET | `/workflows/:id/logs` | Recent worker pod logs (`lines`, `container`) |
@@ -590,6 +590,28 @@ the queue itself (an sqs-dest / rabbitmq-dest / kafka-dest node), not through th
 | GET | `/workflows/:id/time-series` | Runs over time by outcome (`completed`, `partial`, `failed`, `cancelled`, `running` add up to `runs`) with mean, shortest and longest duration; `window` `24h` (hourly) or `7d`/`30d` (daily) |
 
 To delete: undeploy, stop any running execution, then `DELETE /workflows/:id`.
+
+### The code node
+
+Type `code`. Config: `mode` (required) and `code` (Python). With
+`runOnceForAllItems` the body runs once and reads `items`, every input item
+(`item` is the first); with `runOnceForEachItem` it runs once per item and reads
+`item` and its `index` (there is no `items`). It assigns its output to `result`.
+The items are the list mapped to the node's `items` input (`inputMappings`:
+`{"items": "data.rows"}`); with nothing mapped, the whole input is one item.
+
+**No imports work, `import json` included**: any `import` fails the run, and
+nothing refuses it when the workflow is saved or validated. Already there:
+`json`, `re`, `datetime` (the class: `datetime.utcnow()`), `os.environ` (the
+workflow's environment variables and secrets, nothing else of `os`),
+`metric(name, value, unit)`, and Python's basic built-ins and exception classes.
+No files, no network: to call a web address, use a REST API node (type `api`,
+category sources) and connect it to the code node.
+
+```json
+{"mode": "runOnceForAllItems",
+ "code": "result = [{'id': t['id'], 'title': t['title'].strip()} for t in items if t.get('open')]"}
+```
 
 ### Environment variables (batch)
 
@@ -654,6 +676,24 @@ template, import via the export's `secretNames`) keeps the names with
 node code. SDK: `client.workflows.set_secret(wid, "PACER_PASSWORD", value)`,
 `list_secrets(wid)`, `delete_secret(wid, name)`. STAN: `set_workflow_secret`,
 `list_workflow_secrets`, `delete_workflow_secret`.
+
+### Read a knowledge base in a run
+
+The `knowledge-search` node reads a knowledge base (Library > Knowledge); no agent,
+vector database or embedding step is needed. Config: `knowledgeBaseSource` (`picked`,
+the default, or `input`: each run's `knowledge_base_id`), `knowledgeBaseId`,
+`operation` and `maxResults` (per question, 1-200, default 10). Input `query` is one
+question or a list of them.
+
+- `operation: "search"`: the best matching passages for each question.
+- `operation: "read"`: every section, for a question about the whole knowledge base
+  (every clause, all, how many). Charged as model use.
+
+Map its `context` (the questions with their passages and sources, as text) into the
+next `llm` node's prompt. `results` is the same as data, `unanswered` lists the
+questions nothing was found for, and `complete` is `false` when `not_included` names
+documents or sections that were not read. The `knowledge-document` node writes
+documents into a knowledge base; it reads nothing.
 
 ### Chain workflows and alert on run ends
 

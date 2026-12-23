@@ -458,10 +458,25 @@ the lists STAN keeps for the user (watches, scheduled tasks, memories, skills).
 `GET /stan/settings` answers `personality`, `userType`, `approvals`, `model` (`{ id, name }`
 or null), `learning`, `everyPage` and `proactiveSuggestions`; `PATCH /stan/settings` takes
 any of `personality`, `userType`, `approvals`, `modelId` (a model or routing group `/model`
-offers; the current session switches and new ones start on it), `learning`, `everyPage` and
+offers; the current session switches and new ones start on it; `null` clears it, and STAN asks
+for a model before it runs), `learning`, `everyPage` and
 `proactiveSuggestions`. `learning` (memories from the user's messages and the embedding of
 each turn's tool use, part of the user's turn) is on until turned off; suggestions and the
 heartbeat are off until turned on. The heartbeat itself is `GET` / `PATCH /stan/heartbeat`.
+
+`mcpCopilot` is STAN alongside the user's MCP clients, one setting for all of them: `off`,
+`suggest` or `alongside`, `null` on `GET` until the user answers (`PATCH` takes only the three
+values). Unanswered, each MCP connection is offered it once, and once more when something it
+started fails. At `suggest` or `alongside`, STAN adds a watch (origin `mcp:<connection>`) of
+each resource a connection first works on, and when it fails that connection's next tool
+result ends with a note starting "STAN:" with the evidence (once per connection, only to
+connections that touched it; `_meta["ai.strongly/stan"].notes`); the note goes to the Agent
+Inbox. At `alongside` STAN then diagnoses each failure in one turn (STAN feature
+`mcp-copilot`) and sends a second note: "What failed / Why / Try X or Y" with the exact tool
+calls; a fix it would make itself is held for the user's OK. `off` ends offers, notes and new
+watches. Over MCP the user answers with
+`call_tool` with name `update_stan_copilot` and arguments `{"mode": ...}` (a server tool that is
+not listed; `search_tools` finds it), which is not on a read-only connection.
 
 STAN's own numbers, for admins (scope `stan:execute`): `GET /stan/quality?from=&to=` (ISO 8601;
 the last 30 days by default) answers `{ from, to, organizations }`, each organization the caller

@@ -80,6 +80,28 @@ tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
   starts or continues a STAN session (a new one needs a chat `modelId` from
   `list_ai_models`) and returns STAN's answer with the session's link in the
   dashboard; give the user that link.
+- **Training calls wait for the training.** Over the MCP server,
+  `create_fine_tuning_job`, `create_automl_job` and `run_job` (like `deploy_app`
+  and `execute_workflow`) are followed to their end: a task (`tasks/get`) for a
+  client that takes tasks, otherwise the call itself is held with progress
+  until the job or run ends (no deadline). A failure ends it at once, as an
+  error with `failure`: the phase, the error, the log lines, how the worker
+  ended, the cause and two things to try (STAN's `training-debug` playbook).
+  Offer those two options to the user; do not poll or sleep yourself.
+- **STAN's offer and notes.** A tool result may end with a text block from
+  STAN (`_meta["ai.strongly/stan"]`). Until the user answers, each connection
+  is offered once (and once more when something it started fails): pass the
+  offer to the user and, when they answer, make the call the offer names:
+  `call_tool` with name `update_stan_copilot` (not listed) and arguments
+  `{"mode": ...}`, `off`, `suggest` or `alongside` ("fine", "stop" or "no" means `off`;
+  one setting for all their MCP clients). Never answer it for them. If its
+  answer carries a `note` (STAN has no model yet), tell the user. A block
+  starting "STAN:" is a note about a resource this connection worked on that
+  needs attention (sent once, also to their Agent Inbox): tell the user, then
+  read why with the call it names. At alongside a later note is STAN's
+  diagnosis ("What failed / Why / Try X or Y"): offer the user those options
+  and make the call they choose; do not re-run your work otherwise. A fix STAN
+  holds waits for the user's OK in their Agent Inbox. You act; STAN advises.
 - **How-to questions: `search_docs`.** For "how do I…" or "what does this
   setting mean" about Strongly, call `search_docs` and answer from its passages
   with their docs.strongly.ai links, rather than from memory.
@@ -89,8 +111,8 @@ tools such as `list_projects`, `list_apps`, `get_app_status`, `search_tools`,
   needs, never to create an API key instead. A tool "outside what this
   connection is narrowed to" means the server was added with a narrower URL.
 - **Narrower connections.** Users who want fewer tools add a narrower URL
-  instead of `<HOST>/mcp`: `<HOST>/mcp/readonly` (reads only, no `call_tool` or
-  `ask_stan`), `<HOST>/mcp/x/<toolset>` (one area: `account`, `apps`, `data`,
+  instead of `<HOST>/mcp`: `<HOST>/mcp/readonly` (reads only, no `call_tool`,
+  `ask_stan` or `update_stan_copilot`), `<HOST>/mcp/x/<toolset>` (one area: `account`, `apps`, `data`,
   `projects`, `agents`, `workflows`, `ai-gateway`, `mlops`, `library`,
   `governance`, `finops`, `stan`; add `/readonly` for both), or `?project=<id>`
   on any of them (only tools that work inside that project, with `projectId`

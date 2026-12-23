@@ -104,7 +104,10 @@ for any agent whose users are not the platform's builders), `referenceKey` (e.g.
 `heartbeat` (`{ enabled, cron }` for autonomous wakeups; the cron runs in the
 agent's `timezone`, and `heartbeat.timezone` no longer exists),
 `connectors[]`, `training` (`{ memory[], rules[], skills[], tasks[] }`),
-`sharedLinkedIds[]`, `builtInTools` (`{ disabled: [...], readOnlyFamilies: [...] }` over families
+`sharedLinkedIds[]`, `knowledgeBaseIds[]` (the knowledge bases it has from its first start,
+each one you may use, else `404 not-found` and no agent is created), `encryptConversations`
+(each person's conversations, memory, tasks and files encrypted with their own key; fixed at
+creation, default `false`), `builtInTools` (`{ disabled: [...], readOnlyFamilies: [...] }` over families
 `memory|rules|skills|tasks|prompts|artifacts|preferences|computer|code_execution`,
 default is ALL disabled; `readOnlyFamilies` lists enabled families the agent may only
 read: `skills`, so it reads and follows skills and never creates, changes, deletes or
@@ -711,8 +714,14 @@ curl -s "${auth[@]}" "$BASE/agents/$AGENT_ID/runs/$RUN_ID" \
 
 A run: `_id`, `threadId`, `agentId`, `userId`, `triggerSource`, `status`,
 `iterations`, `maxIterationsReached`, `endedReason`, `startedAt`, `endedAt`,
-`usage`, `error`, `private`, and `toolCalls` in call order. A field a run does not
+`usage`, `error`, `private`, `webSearch`, and `toolCalls` in call order. A field a run does not
 have is left out.
+
+`webSearch` (`{on: true, how}`) is only on a run of an agent with web search on.
+Its model searches the web itself through the AI Gateway, so those searches are
+never in `toolCalls`: a run with no search tool call still searched, and its
+research is the sources its answer cites. Do not call such an agent's research
+unverified for want of a search tool call.
 
 `status` is `in_progress` or `awaiting_confirmation` (a call a governance policy
 holds waits for its approver) while the run is going, then `completed`, `failed` or `cancelled`
@@ -908,7 +917,8 @@ collection. There is no separate vector database to set up or run.
    source: "knowledge", emitted_at }`. `replacement: true` on `failed` means the replacement the
    document waited for failed (the document keeps its old content). The event carries no name
    or failure text: read the document with the `GET` above.
-3. Give the agent the knowledge base: `PATCH /agents/:id/config` `{ "knowledgeBaseIds": [...] }`
+3. Give the agent the knowledge base: `knowledgeBaseIds` on `POST /agents` for a new agent; for one
+   that exists, `PATCH /agents/:id/config` `{ "knowledgeBaseIds": [...] }`
    (the complete list; each one added must be one you may use). A running agent gets its
    knowledge tools at the next restart (`POST /agents/:id/redeploy`, or Settings, Apply
    changes).
@@ -985,6 +995,20 @@ ends those shares, and deletes it. It never reads the content: the knowledge bas
 to it as its name, owner and app, its documents without title, summary, error or metadata,
 and a search, read, outline, section, `PATCH`, reembed or visibility change is answered
 `404`. Any other app, or the same app with a user token, is not its manager.
+
+**Whom a section is about.** The metadata key `subjectId` says whom a document or section
+is about: an app's own id, the one its agent runs name as their subject (the run request's
+`subjectId`, a task's `subjectId`), or a list of them when it is about several. In a run
+about a subject, the agent reads only the sections about that subject or about no one (no
+`subjectId`, or every value of it that subject); a section about anyone else, also one about
+the subject and someone else, is absent for that run on every knowledge read (catalog,
+search, full and whole-text reads, outline, section), whatever its filters ask for, and a
+document with no such section is not found. The subject comes from the run's own record,
+never from the request. A run about no subject, and a person's own request, read every
+section as before. So tag `subjectId` on what is about one person, and an agent working for
+one person never reads another's:
+`POST …/documents/ingest` `{ "name": "Visit notes", "metadata": { "subjectId": "person-7" },
+"sections": [ … ] }`.
 
 `PATCH /library/knowledge-bases/:id` `{ "name"?, "description"?, "indexModelId"?,
 "embeddingModelId"? }`: a new `embeddingModelId` (owner only) embeds again only the documents
