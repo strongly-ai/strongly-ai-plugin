@@ -90,7 +90,7 @@
               "tools_triggered": [
                 "ask_stan"
               ],
-              "expected_behavior": "Calls ask_stan with the request, then relays STAN's answer and the link to the STAN session in the Strongly dashboard."
+              "expected_behavior": "Calls ask_stan with the request and gives the link to the STAN session in the Strongly dashboard, then calls ask_stan with the runId it was answered to relay STAN's answer; a build can take several minutes, and STAN goes on in that session meanwhile."
             }
           ],
           "negative": [
