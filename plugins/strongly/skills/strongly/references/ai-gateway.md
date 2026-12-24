@@ -105,6 +105,14 @@ stay readable); `none` keeps only usage, no prompt or response. Any other
 value is refused (`promptStorage: must be one of stored, encrypted, none`).
 `GET` always returns it. An app with sensitive data keeps its own sessions and
 history.
+`webSearch` (chat models; `{ mode, approvedSites }`, change it later with
+`PATCH`, the next call follows it) says how the model searches the web when a
+request sends `web_search_options`: `off` never (the request is answered without
+a search), `native` with its vendor's own search, `strongly` with Strongly's,
+which needs a model that can call tools. Left out at create it is `native` where
+the vendor has a search, else `strongly`. `approvedSites` (up to 100 bare
+domains, each with its subdomains; empty for any site) are the only sites it may
+search. A setting the model cannot have is refused, naming the one to choose.
 
 ```bash
 curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gateway/models" \
@@ -145,7 +153,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 | `GET /ai-gateway/models/providers` | Distinct third-party providers + counts | `ai-gateway:read` |
 | `GET /ai-gateway/models/certified` | Curated third-party catalog (`provider`, `modelType`, `capability`); a Bedrock model also has `maker` and `regions` (the AWS Regions it is served in) | `ai-gateway:read` |
 | `GET /ai-gateway/models/prebuilt` | Self-hosted prebuilt templates (`category`, `provider`), each with its `certifiedEnvironment` (`modelType`, `engine`, `port`, `instanceType`, `resources`, a chat model's `contextWindow`, `maxOutputTokens` (the default a model created from it records: a quarter of the context window for vLLM), `maxOutputCeiling` (the most it may be set to: the whole context window for vLLM), `limitsSource`): a deploy records these, never enter them | `ai-gateway:read` |
-| `POST /ai-gateway/models` | Create (`name`, `type`, `provider`, `vendorModelId`, `modelType`, `region` (Bedrock only, required there), `contextWindow`, `maxOutputTokens`, `apiKey` or `apiKeyId`, `cache_config`, `promptStorage`) | `ai-gateway:write` |
+| `POST /ai-gateway/models` | Create (`name`, `type`, `provider`, `vendorModelId`, `modelType`, `region` (Bedrock only, required there), `contextWindow`, `maxOutputTokens`, `apiKey` or `apiKeyId`, `cache_config`, `promptStorage`, `webSearch`) | `ai-gateway:write` |
 | `GET /ai-gateway/models/:id` | Full model detail; a chat model's `maxOutputCeiling` is the most `maxOutputTokens` may be set to (a vLLM model's context window, a third-party model's certified cap; `null` when nothing records one) | `ai-gateway:read` |
 | `GET /ai-gateway/models/:id/options` | Model options (voices, languages, ...) | `ai-gateway:read` |
 | `PATCH /ai-gateway/models/:id` | Update name/description/parameters/`cache_config`, and a chat model's `maxOutputTokens` up to its `maxOutputCeiling` (the model page's Settings tab sets the same); a Bedrock model's `region` | `ai-gateway:write` |
@@ -279,7 +287,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 
 | Method / path | Does | Notes |
 |---|---|---|
-| `POST /ai-gateway/chat/completions` | Chat completion | `model`, `messages` (a user `content` may be parts: `text`, `image_url`, `file` for a PDF), `stream`, `temperature`, `max_tokens` |
+| `POST /ai-gateway/chat/completions` | Chat completion | `model`, `messages` (a user `content` may be parts: `text`, `image_url`, `file` for a PDF), `stream`, `temperature`, `max_tokens`, `response_format` (`{type: json_object}`, or `{type: json_schema, json_schema: {name, schema, strict}}`), `reasoning_effort` (`low`, `medium`, `high`) |
 | `POST /ai-gateway/completions` | Text completion | `model`, `prompt`, `stream`, ... |
 | `POST /ai-gateway/embeddings` | Embeddings | `model`, `input` |
 | `POST /ai-gateway/audio/speech` | Text to speech (returns binary audio) | `model`, `input`, `voice` |
@@ -288,7 +296,8 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 | `POST /ai-gateway/audio/translations` | Speech to English text (multipart) | `model`, `file` |
 | `POST /ai-gateway/audio/speech-to-speech` | Voice changer: an audio clip spoken in another voice (multipart, returns binary audio) | `model`, `file`, `voice`, `output_format` (`mp3_44100_128`, `pcm_16000`, ...) |
 | `POST /ai-gateway/ocr` | A document's or image's text as markdown per page (Mistral OCR wire format) | `model`, `document` (`{type: document_url, document_url}` or `{type: image_url, image_url}`, a link or `data:` URL) |
-| `POST /ai-gateway/generations/images` | Image generation | `model`, `prompt`, `n`, `size` |
+| `POST /ai-gateway/generations/images` | Image generation, or editing the pictures given | `model`, `prompt`, `image_urls?` (an https URL or a `data:image/` URI each), `n`, `size` (an edit without one keeps the picture's shape) |
+| `POST /ai-gateway/generations/3d` | A 3D file (GLB) of a picture, or rigging (async job, its `result.url` the file) | `model`, and the one input the model takes: `image_url` (https or `data:image/`) or `model_url` (a GLB: https or `data:model/gltf-binary`) |
 | `POST /ai-gateway/generations/videos` | Video generation (async job; follow with `GET /ai-gateway/generations/:id` until `completed`, its `result.url` the video, or `failed`) | `model`, `prompt`, `duration?`, `aspect_ratio?`, `image_url?` (image to video: an https URL, or a `data:image/` URI where the model takes image data) |
 | `POST /ai-gateway/generations/music` | Music generation (async job) | `model`, `prompt` |
 | `POST /ai-gateway/generations` | Unified generation (async job) | `model`, `prompt`, `type` (required: image, video or music), `parameters?` |
@@ -298,7 +307,7 @@ curl -s -X POST "${auth[@]}" -H 'Content-Type: application/json' "$BASE/ai-gatew
 | `POST /ai-gateway/decisions` | One-pass typed answers with probabilities, no text (a `modelType: decision` model; see "Decision models" below) | `model`, `state` (string, object or array), `questions` (`{key: {type, instructions, criteria}}`) |
 | `POST /ai-gateway/tokenize` | Token count + `max_model_len` | `model`, `prompt` |
 
-All inference routes need scope `ai-gateway:inference`. Video and music
+All inference routes need scope `ai-gateway:inference`. Video, 3D and music
 generation return an async job: poll `GET /ai-gateway/generations/:id` until it
 completes.
 
