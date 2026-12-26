@@ -15,10 +15,9 @@ Act on the workspace and action in `$ARGUMENTS`.
 
 - **No action, or `status`:** call `list_workspaces` on the `strongly` server
   and report the workspace's status, environment and project.
-- **`start`:** call `search_tools` on the `strongly` server with "start a
-  workspace", then `call_tool` (the `callWith` it gives a tool that changes
-  something) with the tool it names and the workspace's id.
-  Report that it is starting, and check `get_workspace` until it is running.
+- **`start`:** call `start_workspace` on the `strongly` server with the
+  workspace's id. Report that it is starting, and check `get_workspace` until it
+  is running.
 - **`push <path>`:** call `push_to_workspace` on the `strongly-local` server.
   - It commits the local text files to the workspace's project code and syncs
     the workspace.

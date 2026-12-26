@@ -9,8 +9,13 @@
 # review cases), mcp.json (the one remote server), skills/, assets/ and the
 # license. The directory refuses a package with lifecycle hooks, so the Claude
 # Code SessionStart hook stays out, with the files of the other assistants, the
-# Claude agent and the evals.
+# Claude agent and the evals. Two of its rules change what is copied:
+#   - each operation is a tool of its own, none finds or runs another (6.2(b)):
+#     mcp.json names /mcp/direct, the server that lists every tool it has;
+#   - a plugin sells no credits (5.1): the skill's reference leaves out how
+#     credits are bought.
 #   https://developers.openai.com/plugins/build/plugins
+#   https://developers.openai.com/plugins/plugin-guidelines
 #   https://developers.openai.com/plugins/deploy/submission
 #
 # Needs git, jq and zip.
@@ -27,6 +32,18 @@ trap 'rm -rf "$work"' EXIT INT TERM
 
 git -C "$root" archive HEAD:plugins/strongly plugin.json mcp.json skills assets/icon.png | tar -x -C "$work"
 git -C "$root" show HEAD:LICENSE >"$work/LICENSE"
+
+jq '.mcpServers[].url |= sub("/mcp$"; "/mcp/direct")' "$work/mcp.json" >"$work/mcp.json.new"
+mv "$work/mcp.json.new" "$work/mcp.json"
+
+account="$work/skills/strongly/references/account.md"
+awk '
+  /^\| [A-Z]+ \| `\/organizations\/:id\/credit-(purchases|settings)`/ { next }
+  /^On Strongly Cloud \(the credit-settings/ { buying = 1 }
+  /^---$/ { buying = 0 }
+  !buying
+' "$account" >"$account.new"
+mv "$account.new" "$account"
 
 problems=$(
   cd "$work"
@@ -62,6 +79,8 @@ problems=$(
         (if ($o.review.test_cases.negative | length) == 3 then empty else "the review needs exactly 3 negative cases" end))
   ' plugin.json
   jq -r 'if (.mcpServers | length) == 1 then empty else "mcp.json must hold exactly one server" end' mcp.json
+  jq -r '.mcpServers[].url | select(test("^https://[^/]+/mcp/direct$") | not) | "\(.) is not the server that lists every tool by name"' mcp.json
+  grep -rnE 'credit-(purchases|settings)|[Aa]uto-refill|[Bb]uy(ing)? (additional )?credits' skills | cut -c1-120 | sed 's/^/tells how credits are bought: /' || true
   for file in $(jq -r '.extensions["com.openai"].interface | .logo, .composerIcon' plugin.json | sort -u); do
     [ -f "$file" ] || echo "$file is named by plugin.json and is not in the package"
   done
