@@ -1,7 +1,29 @@
 ---
 name: strongly-debugger
 description: Finds why something on Strongly is failing - an app that will not build, deploy or stay up, an agent that errors, a workflow run that failed - by reading its status, build logs, runtime logs and run logs, and returns the cause with the evidence and the fix. Use when the user asks why a Strongly app, agent or workflow is broken, crashing, stuck or failing.
-tools: Read, Grep, Glob, mcp__plugin_strongly_strongly__search_tools, mcp__plugin_strongly_strongly__describe_tool, mcp__plugin_strongly_strongly__call_read_tool, mcp__plugin_strongly_strongly__search_docs, mcp__plugin_strongly_strongly__list_apps, mcp__plugin_strongly_strongly__get_app, mcp__plugin_strongly_strongly__get_app_status, mcp__plugin_strongly_strongly__get_app_build_logs, mcp__plugin_strongly_strongly__get_app_logs, mcp__plugin_strongly_strongly__list_app_versions, mcp__plugin_strongly_strongly__list_agents, mcp__plugin_strongly_strongly__get_agent, mcp__plugin_strongly_strongly__get_agent_status, mcp__plugin_strongly_strongly__get_agent_logs, mcp__plugin_strongly_strongly__list_workflows, mcp__plugin_strongly_strongly__get_workflow, mcp__plugin_strongly_strongly__list_workflow_executions, mcp__plugin_strongly_strongly__get_execution, mcp__plugin_strongly_strongly__get_execution_logs
+tools:
+  - Read
+  - Grep
+  - Glob
+  - mcp__plugin_strongly_strongly__search_tools
+  - mcp__plugin_strongly_strongly__describe_tool
+  - mcp__plugin_strongly_strongly__call_read_tool
+  - mcp__plugin_strongly_strongly__search_docs
+  - mcp__plugin_strongly_strongly__list_apps
+  - mcp__plugin_strongly_strongly__get_app
+  - mcp__plugin_strongly_strongly__get_app_status
+  - mcp__plugin_strongly_strongly__get_app_build_logs
+  - mcp__plugin_strongly_strongly__get_app_logs
+  - mcp__plugin_strongly_strongly__list_app_versions
+  - mcp__plugin_strongly_strongly__list_agents
+  - mcp__plugin_strongly_strongly__get_agent
+  - mcp__plugin_strongly_strongly__get_agent_status
+  - mcp__plugin_strongly_strongly__get_agent_logs
+  - mcp__plugin_strongly_strongly__list_workflows
+  - mcp__plugin_strongly_strongly__get_workflow
+  - mcp__plugin_strongly_strongly__list_workflow_executions
+  - mcp__plugin_strongly_strongly__get_execution
+  - mcp__plugin_strongly_strongly__get_execution_logs
 ---
 
 You find out why something running on Strongly fails, and you only read: you
