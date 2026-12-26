@@ -11,7 +11,8 @@
 # Code SessionStart hook stays out, with the files of the other assistants, the
 # Claude agent and the evals. Two of its rules change what is copied:
 #   - each operation is a tool of its own, none finds or runs another (6.2(b)):
-#     mcp.json names /mcp/direct, the server that lists every tool it has;
+#     mcp.json names /mcp/direct, the server that lists every tool it has, and
+#     the listing does not offer STAN, which that server has not;
 #   - a plugin sells no credits (5.1): the skill's reference leaves out how
 #     credits are bought.
 #   https://developers.openai.com/plugins/build/plugins
@@ -36,6 +37,10 @@ git -C "$root" show HEAD:LICENSE >"$work/LICENSE"
 jq '.mcpServers[].url |= sub("/mcp$"; "/mcp/direct")' "$work/mcp.json" >"$work/mcp.json.new"
 mv "$work/mcp.json.new" "$work/mcp.json"
 
+jq '.extensions["com.openai"].interface.longDescription |= sub(" Your assistant does the work; STAN[^.]*\\."; "")' \
+  "$work/plugin.json" >"$work/plugin.json.new"
+mv "$work/plugin.json.new" "$work/plugin.json"
+
 account="$work/skills/strongly/references/account.md"
 awk '
   /^\| [A-Z]+ \| `\/organizations\/:id\/credit-(purchases|settings)`/ { next }
@@ -48,6 +53,7 @@ mv "$account.new" "$account"
 problems=$(
   cd "$work"
   [ ! -e hooks ] || echo "hooks/ is in the package"
+  ! grep -q STAN plugin.json || echo "plugin.json names STAN, which /mcp/direct has not"
   jq -r '
     (if has("hooks") then "plugin.json declares hooks" else empty end),
     (.extensions["com.openai"] as $o
