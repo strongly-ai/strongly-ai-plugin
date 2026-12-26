@@ -25,7 +25,7 @@ case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 
-git -C "$root" archive HEAD:plugins/strongly plugin.json mcp.json skills assets | tar -x -C "$work"
+git -C "$root" archive HEAD:plugins/strongly plugin.json mcp.json skills assets/icon.png | tar -x -C "$work"
 git -C "$root" show HEAD:LICENSE >"$work/LICENSE"
 
 problems=$(

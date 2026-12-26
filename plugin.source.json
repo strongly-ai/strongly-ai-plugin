@@ -15,6 +15,7 @@
   "license": "MIT",
   "keywords": ["strongly", "deploy", "workspaces", "workflows", "agents", "mlops", "ai-gateway", "mcp"],
   "icon": "assets/icon.png",
+  "iconPadded": "assets/icon-padded.png",
   "brandColor": "#0B1F3A",
   "documentationUrl": "https://docs.strongly.ai",
   "supportUrl": "https://www.strongly.ai/support.html",

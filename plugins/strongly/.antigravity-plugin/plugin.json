@@ -4,7 +4,7 @@
   "displayName": "Strongly",
   "description": "Build with your AI assistant, then deploy and run it on Strongly: apps, workflows, agents, models and data, on Strongly Cloud or your company's own Strongly.",
   "version": "1.1.0",
-  "logo": "assets/icon.png",
+  "logo": "assets/icon-padded.png",
   "suggestedPrompts": [
     "Build a Strongly workflow that summarizes new support tickets",
     "Why did my Strongly app's last deploy fail?",

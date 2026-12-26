@@ -298,6 +298,7 @@ plugins/strongly/
   agents/strongly-debugger.md            agent: finds why something fails (reads only)
   evals/                                 eval suite and MCP server mocks
   assets/icon.png                        icon
+  assets/icon-padded.png                 the same icon with a 10% clear border (Antigravity)
 ```
 
 MIT licensed (see `LICENSE`).

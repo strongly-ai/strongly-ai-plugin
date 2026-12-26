@@ -139,8 +139,8 @@ limits='
   (.starterPrompts[] | select(length > 128) | "starter prompt \"\(.)\" is over 128 characters (OpenAI defaultPrompt)"),
   (if (address | test("^https://[^/]+$")) then empty
    else "mcpServer.address.default must be https://host, with no path and no trailing slash" end),
-  (if (.icon | test("^[^/.][^ ]*\\.(png|svg|jpg|jpeg|webp)$")) then empty
-   else "icon must be a path inside the plugin to a png, svg, jpg, jpeg or webp file (Antigravity, Cursor)" end)
+  (.icon, .iconPadded | if test("^[^/.][^ ]*\\.(png|svg|jpg|jpeg|webp)$") then empty
+   else "icon and iconPadded must be paths inside the plugin to a png, svg, jpg, jpeg or webp file (Antigravity, Cursor)" end)
 ] | .[]
 '
 
@@ -307,7 +307,7 @@ filter_for() {
   displayName,
   description,
   version,
-  logo: .icon,
+  logo: .iconPadded,
   suggestedPrompts: .starterPrompts,
   author,
   homepage,
