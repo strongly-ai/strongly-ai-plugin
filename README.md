@@ -248,12 +248,15 @@ only from a root `hooks.json`, and Cursor's hook events have other names.
 The Strongly skill has one source, the
 [strongly-ai-skill](https://github.com/strongly-ai/strongly-ai-skill)
 repository. `plugins/strongly/skills/strongly` is generated from the commit in
-`skill.lock` and never edited here; CI fails when the two differ. To ship a
-newer skill:
+`skill.lock` and never edited here; CI fails when the two differ.
 
-```bash
-scripts/sync-skill.sh --update    # moves skill.lock to the skill's main branch and writes the copy
-```
+**A change of the skill releases the plugin by itself.** A push to that
+repository's `main` that touches `strongly/` runs its workflow `plugin.yml`:
+`scripts/release-skill.sh` here takes the newest skill, raises the patch version,
+writes the manifests and runs every check; the workflow then pushes the commit and
+its tag, and the tag publishes `stable`. When a check fails nothing is pushed, and
+the skill's commit shows the failure. So the skill's `main` says only what is true
+on Strongly Cloud today.
 
 ## Tests
 
@@ -293,6 +296,7 @@ plugin.source.json                       the one source of every manifest
 skill.lock                               the skill commit the plugin ships
 scripts/build-manifests.sh               writes or checks every manifest from plugin.source.json, per channel
 scripts/validate-claude.sh               claude plugin validate --strict for a channel
+scripts/release-skill.sh                 prepares the release of a changed skill
 scripts/sync-skill.sh                    writes or checks the bundled skill
 tests/                                   hook tests
 plugins/strongly/
