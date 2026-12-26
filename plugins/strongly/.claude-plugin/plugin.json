@@ -25,7 +25,7 @@
   "documentationUrl": "https://docs.strongly.ai",
   "supportUrl": "https://www.strongly.ai/support.html",
   "privacyPolicyUrl": "https://www.stronglycloud.com/privacy/",
-  "termsOfServiceUrl": "https://www.strongly.ai/legal/terms.html",
+  "termsOfServiceUrl": "https://www.stronglycloud.com/terms/",
   "engines": {
     "claude-code": ">=2.1.328"
   },
