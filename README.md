@@ -89,6 +89,10 @@ plus its manifests; never commit to it by hand. To publish a tag again (for
 example after a failed run), run the workflow by hand from the Actions tab
 with the tag's name.
 
+The stable branch also carries `directory/claude`, the folder Claude's plugin
+directory lists: the same plugin for Strongly Cloud, with only what that directory
+takes (`scripts/package-claude.py`).
+
 The other agents' manifests (Codex, GitHub Copilot, Cursor, Antigravity) carry
 the version from `plugin.source.json` on both channels, as their formats
 define it.

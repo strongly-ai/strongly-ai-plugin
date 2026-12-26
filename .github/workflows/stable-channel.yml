@@ -10,6 +10,8 @@
 #      (scripts/build-manifests.sh --channel stable: the marketplace
 #      "strongly-stable", and the release version in the Claude plugin.json);
 #   3. checks the result exactly as ci.yml checks main, for the stable channel;
+#      and writes directory/claude, the folder Claude's plugin directory lists
+#      (scripts/package-claude.py);
 #   4. commits the manifests on top of the tag and moves the branch stable to
 #      that commit, so stable is always the newest release plus its channel's
 #      manifests.
@@ -85,6 +87,10 @@ jobs:
         run: sh scripts/sync-skill.sh --check
       - name: Every agent's manifests are what plugin.source.json gives (stable channel)
         run: sh scripts/build-manifests.sh --check --channel stable
+      - name: The folder Claude's directory lists (directory/claude)
+        run: |
+          python3 scripts/package-claude.py
+          claude plugin validate --strict --profile directory directory/claude
       - name: SessionStart hook
         run: sh tests/session-start.test.sh
       - name: Every JSON file parses
@@ -102,6 +108,8 @@ jobs:
             exit 1
           fi
           git add -u
+          # Ignored on main; the stable branch is where the directory reads it.
+          git add -f directory/claude
           git diff --cached --stat
           git commit -m "chore(release): stable channel manifests for $TAG"
           # The lease: stable must still be where it was when this run read it

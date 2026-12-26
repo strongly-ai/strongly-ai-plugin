@@ -56,6 +56,20 @@ jobs:
       - name: The OpenAI directory package builds and keeps its rules (no hooks, one server, 5 and 3 review cases)
         run: sh scripts/package-openai.sh "$RUNNER_TEMP/strongly-openai.zip"
 
+  claude-directory-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@"$(cat .claude-code-version)"
+      - name: The Claude directory package builds and keeps its rules (no hook, no script, Strongly Cloud's server, at most 500 KiB of text)
+        run: python3 scripts/package-claude.py "$RUNNER_TEMP/claude"
+      - name: Validate it with the plugin directory's checks
+        run: claude plugin validate --strict --profile directory "$RUNNER_TEMP/claude"
+
   hook:
     runs-on: ubuntu-latest
     steps:

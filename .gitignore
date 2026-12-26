@@ -1,3 +1,5 @@
 .DS_Store
 plugins/strongly/evals/results/
 dist/
+# Written on the stable branch only (scripts/package-claude.py)
+directory/
