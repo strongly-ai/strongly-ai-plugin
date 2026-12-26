@@ -16,8 +16,10 @@ What differs here, and nothing else:
 - the server is Strongly Cloud's, and the texts say so;
 - KEEP names the guides that ship; for the others the skill names the Strongly
   server's search_docs tool, which answers from docs.strongly.ai;
-- the CLI's install page instead of its install command, and YOUR_API_KEY instead of
-  a variable that holds a key.
+- the CLI's install page instead of its install command, YOUR_API_KEY instead of a
+  variable that holds a key, and no other name of a key;
+- references/agents.md is references/strongly-agents.md: the directory takes no file
+  called AGENTS.md, in upper or lower case, because assistants read it by itself.
 
 Every replacement must match, and the result is checked against the directory's
 rules: a text that changes in the source fails here (CI runs this), not at the
@@ -38,10 +40,14 @@ KEEP = {
     "addons", "agents", "ai-gateway", "apps", "compute", "datasources",
     "marketplace", "operate", "projects", "rest-api", "workflows",
 }
+RENAMED = {"agents": "strongly-agents"}
+JSON_FILES = {".claude-plugin/plugin.json", ".mcp.json"}
 MAX_TEXT = 500 * 1024
 MAX_FILE = 256 * 1024
 KEY_VARIABLE = re.compile(r"\$\{?([A-Z_]*(?:KEY|TOKEN|SECRET|PASSWORD)[A-Z_]*)\}?")
+KEY_NAME = re.compile(r"\b(?!YOUR_)[A-Z][A-Z_]*(?:KEY|TOKEN|SECRET|PASSWORD)S?\b")
 KEY_READ = re.compile(r"os\.environ\[\"[A-Z_]*(?:KEY|TOKEN|SECRET|PASSWORD)[A-Z_]*\"\]")
+OWN_KEY_NAME = "`STRONGLY_API_KEY`"
 BREW = r"`brew install strongly-ai/tap/strongly`"
 CURL = r"`curl -fsSL https://www\.strongly\.ai/install\.sh \| sh`"
 
@@ -60,6 +66,9 @@ def adapted(text: str, dropped: list[str]) -> str:
     text = text.replace("$STRONGLY_API_KEY", "YOUR_API_KEY")
     text = KEY_VARIABLE.sub(r"YOUR_\1", text)
     text = KEY_READ.sub('os.environ["NAME"]', text)
+    for guide, name in RENAMED.items():
+        text = text.replace(f"references/{guide}.md", f"references/{name}.md")
+    text = text.replace(OWN_KEY_NAME, "the platform's own API key name")
     guide = "|".join(map(re.escape, dropped))
     text = re.sub(rf"`?(?:references/)?\b(?:{guide})\.md`?(?:\s+section\s+\d+(?:\.\d+)*)?", "`search_docs`", text)
     return re.sub(r"`search_docs`(?:, `search_docs`)+", "`search_docs`", text)
@@ -67,12 +76,31 @@ def adapted(text: str, dropped: list[str]) -> str:
 
 def skill(text: str) -> str:
     where = "skills/strongly/SKILL.md"
+    text = swap(
+        text, "the user creates their own API key and sets it as `STRONGLY_API_KEY`: never\n"
+        "   mint one,", "the user creates their own API key and puts it where a sample says\n"
+        "   YOUR_API_KEY: never mint one,", where)
+    text = swap(
+        text, "and sets it in\n  `STRONGLY_API_KEY` themselves; you only use the variable.",
+        "and puts\n  it in place of YOUR_API_KEY themselves.", where)
     text = swap(text, " (`pip install strongly-ai`)", "", where)
     return swap(
         text, "Read the matching reference before doing detailed work in that area:",
         "Read the matching reference before doing detailed work in that area. Where the\n"
         "table names `search_docs`, ask that tool of the `strongly` server instead of\n"
         "reading a file:", where)
+
+
+def compute(text: str) -> str:
+    where = "references/compute.md"
+    text = swap(text, "whichever applies, and set the key once (outside Strongly):",
+                "whichever applies (outside Strongly, a key from Settings -> API Keys):", where)
+    return swap(text, "export STRONGLY_API_KEY=sk-...        # Settings -> API Keys\n", "", where)
+
+
+def apps(text: str) -> str:
+    return swap(text, "as `HF_TOKEN` and `HUGGING_FACE_HUB_TOKEN`, read at",
+                "under the names the Hugging Face libraries read, taken at", "references/apps.md")
 
 
 def setup(text: str) -> str:
@@ -117,8 +145,10 @@ def problems(out: Path) -> list[str]:
         name = path.relative_to(out).as_posix()
         if path.suffix == ".png":
             continue
-        if path.suffix not in (".md", ".json") and name != "LICENSE":
-            found.append(f"{name}: only Markdown, JSON, PNG and the license belong here")
+        if path.suffix != ".md" and name != "LICENSE" and name not in JSON_FILES:
+            found.append(f"{name}: only Markdown, PNG, the license and the two manifests belong here")
+        if path.name.lower() in ("agents.md", "claude.md", "claude.local.md", "gemini.md"):
+            found.append(f"{name}: assistants read a file of this name by itself; rename it (RENAMED)")
         data = path.read_bytes()
         total += len(data)
         if len(data) > MAX_FILE:
@@ -130,8 +160,9 @@ def problems(out: Path) -> list[str]:
         found.append(f"{total} bytes of text, over {MAX_TEXT}: take a guide out of KEEP")
     print(f"{total} of {MAX_TEXT} bytes of text, {len(texts)} files")
     refused = {
-        "a variable that holds a key": KEY_VARIABLE, "a key read from the computer": KEY_READ,
-        "an install command": re.compile(r"brew install|\| *(?:ba)?sh\b|pip install strongly|npx |uvx |--index-url"),
+        "a variable that holds a key": KEY_VARIABLE, "the name of a key": KEY_NAME, "a key read from the computer": KEY_READ,
+        "an install command": re.compile(r"brew install|\| *(?:ba)?sh\b|pip3? install|npx |uvx |--index-url"
+                                         r"|npm (?:i|ci|install)\b|xargs curl|git clone"),
         "the plugin's address setting": re.compile(r"user_config|\*\*Strongly\s+address\*\*|claude plugin configure"),
         "an inline shell command": re.compile(r"!`"),
     }
@@ -161,13 +192,18 @@ def main() -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
 
-    own = {"skills/strongly/SKILL.md": skill, "skills/setup/SKILL.md": setup}
+    own = {
+        "skills/strongly/SKILL.md": skill, "skills/setup/SKILL.md": setup,
+        "skills/strongly/references/compute.md": compute, "skills/strongly/references/apps.md": apps,
+    }
     names = [p.relative_to(PLUGIN).as_posix() for p in sorted(PLUGIN.glob("skills/*/SKILL.md"))]
     names += [f"skills/strongly/references/{guide}.md" for guide in sorted(KEEP)]
     names += [p.relative_to(PLUGIN).as_posix() for p in sorted(PLUGIN.glob("agents/*.md"))]
     for name in names:
         text = (PLUGIN / name).read_text(encoding="utf-8")
-        write(name, adapted(own.get(name, str)(text), dropped))
+        path = Path(name)
+        target = path.with_stem(RENAMED.get(path.stem, path.stem)).as_posix()
+        write(target, adapted(own.get(name, str)(text), dropped))
     write("README.md", (ROOT / "scripts/claude-directory/README.md").read_text(encoding="utf-8"))
     write("LICENSE", (ROOT / "LICENSE").read_text(encoding="utf-8"))
     write(".claude-plugin/plugin.json", json.dumps(manifest(source), indent=2, ensure_ascii=False) + "\n")

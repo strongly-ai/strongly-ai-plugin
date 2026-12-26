@@ -217,14 +217,14 @@ app.listen(Number(process.env.PORT || 3000), '0.0.0.0');
   2026 Node.js security release). An app that ships its own `Dockerfile` is built
   from it as written: base it on a patched Node (`node:22.23.4-alpine` or later),
   never Node 18 or 20, which are end-of-life and get no security fixes.
-- **Express 5** (what `npm i express` installs now): `app.get('*', ...)` crashes
+- **Express 5** (the current release): `app.get('*', ...)` crashes
   at start ("Missing parameter name"). Use `app.get('/{*splat}', ...)` or a final
   `app.use((req, res) => ...)` for the SPA fallback.
 - **`.gitignore` decides what is built.** A volume or GitHub source builds what
   is committed: anything ignored (`dist/`, `build/`, `.env`, a generated file) is
   not in the build. Build artifacts inside the `Dockerfile`, set settings as the
   app's environment variables (not an ignored `.env`), and commit
-  `package-lock.json` so `npm ci` works.
+  `package-lock.json`, which the build installs from.
 
 ### 1e. Where an app keeps its data
 
@@ -269,7 +269,7 @@ An app builds from one of three **sources**, then deploys the built image:
 
 1. **Under `/volumes/`: ask the volume, not git.** Run `pwd`. If it is inside
    `/volumes/<scope>/<volume name>/code`, the code is on that volume. Do NOT
-   decide from `git remote -v`: a volume's code dir is always a git clone, so it
+   decide from `git remote -v`: a volume's code dir is always a git checkout, so it
    always shows a remote. Read the volume instead (`GET /volumes`, match the
    name, look at `code.filesystemType`):
    - `strongly` (the default): deploy from the **volume**. No GitHub repo, SSH
@@ -288,7 +288,7 @@ An app builds from one of three **sources**, then deploys the built image:
 
 A workspace mounts its project volume's code at `/volumes/local/<volume name>/code`
 (the code you write; under `/volumes/shared/` code is read-only, and a volume created
-as shared has none). That directory is a git clone of the volume's code. The build takes the volume's code **as last synced**, so sync first:
+as shared has none). That directory is a git checkout of the volume's code. The build takes the volume's code **as last synced**, so sync first:
 
 ```bash
 # 1) Save the code to the volume: the workspace's Sync (commits and pushes the
@@ -365,8 +365,8 @@ arrives, so a field after the file is refused (400).
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/build-status" | jq -r '.data.status'      # until "completed"
 curl -s "${auth[@]}" "$BASE/apps/$APP_ID/build-logs?level=error&limit=200" | jq -r '.data[].message'   # on "failed"
 # Older lines: ?cursor=<meta.nextCursor> (with the same filters) until meta.nextCursor is null.
-# The whole build log as a file: a signed download link (5 minutes), fetched without credentials.
-curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/build-logs/download" | jq -r '.data.url' | xargs curl -s -o build.log
+# The whole build log as a file: prints a signed download link (5 minutes, no sign-in).
+curl -s -X POST "${auth[@]}" "$BASE/apps/$APP_ID/build-logs/download" | jq -r '.data.url'
 
 # Deploy the built image, then poll until the app is healthy. The optional message is
 # kept on the version the deploy records (like a commit message, at most 1,000 characters).
@@ -1152,7 +1152,7 @@ one; `strongly.manifest.yaml` is the file the build reads.
 - [ ] `strongly.manifest.yaml` in the app root with a `type` the builder accepts.
 - [ ] Server: listen on `PORT`, else 3000; base from `STRONGLY_URL` (the platform sets it), read once at startup; static `/assets` before auth; 404 static-looking paths in the SPA fallback; asset paths rewritten to `STRONGLY_URL`; `Cache-Control: no-store` on the shell.
 - [ ] `GET /health → 200`.
-- [ ] Identity by reading `X-Strongly-User-Token` **or** `Authorization: Bearer`; verify-if-secret-else-decode; no invented user.
+- [ ] Identity by reading `X-Strongly-User-Token` **or** `Authorization: Bearer` and decoding it; no invented user.
 - [ ] Services from `STRONGLY_SERVICES`, matched on `configId`, internal addons hidden.
 - [ ] Artifacts saved to the Library; downloads via 302 to a short-lived pre-signed URL.
 - [ ] After deploy: build `completed` AND app healthy before declaring success; read build-logs on failure.

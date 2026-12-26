@@ -1,6 +1,6 @@
 {
   "name": "strongly",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "displayName": "Strongly",
   "description": "The production runtime for AI apps, agents, and workflows. Build with your AI assistant, then deploy and run it on Strongly Cloud or your company's own Strongly.",
   "shortDescription": "AI apps, agents and workflows",
