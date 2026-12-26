@@ -34,7 +34,29 @@ problems=$(
   jq -r '
     (if has("hooks") then "plugin.json declares hooks" else empty end),
     (.extensions["com.openai"] as $o
-      | ($o.interface | to_entries[] | select(.key | test("URL$")) | select(.value | test("^https://") | not)
+      # Types and limits: the field reference of the submission page.
+      | def text($path; $max): ($o | getpath($path)) as $v
+          | ($path | map(tostring) | join(".")) as $name
+          | if ($v | type) != "string" then "\($name) must be a string, not \($v | type)"
+            elif ($v | length) < 1 or ($v | length) > $max then "\($name) must have 1 to \($max) characters, not \($v | length)"
+            else empty end;
+        text(["interface", "displayName"]; 30),
+        text(["interface", "shortDescription"]; 30),
+        text(["interface", "longDescription"]; 4000),
+        text(["interface", "developerName"]; 80),
+        text(["interface", "category"]; 4000),
+        text(["interface", "logo"]; 1024),
+        (("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL") as $url | text(["interface", $url]; 1024)),
+        text(["publication", "release_notes"]; 4000),
+        (range($o.review.test_cases.positive | length) as $i
+          | ("description", "prompt", "tools_triggered", "expected_behavior") as $field
+          | text(["review", "test_cases", "positive", $i, $field]; 4000)),
+        (range($o.review.test_cases.negative | length) as $i
+          | ("description", "prompt") as $field
+          | text(["review", "test_cases", "negative", $i, $field]; 4000)),
+        ($o.interface.defaultPrompt | if length > 3 or any(length > 128) then "defaultPrompt takes at most 3 prompts of 128 characters" else empty end),
+        ($o.review.commerce | if type == "boolean" then empty else "review.commerce must be true or false" end),
+        ($o.interface | to_entries[] | select(.key | test("URL$")) | select(.value | tostring | test("^https://") | not)
          | "\(.key) is not https"),
         (if ($o.review.test_cases.positive | length) == 5 then empty else "the review needs exactly 5 positive cases" end),
         (if ($o.review.test_cases.negative | length) == 3 then empty else "the review needs exactly 3 negative cases" end))

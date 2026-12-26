@@ -92,31 +92,31 @@
           {
             "description": "Lists the user's projects",
             "prompt": "List my Strongly projects.",
-            "tools_triggered": ["list_projects"],
+            "tools_triggered": "list_projects",
             "expected_behavior": "Calls list_projects and answers with the reviewer account's seeded projects by name (for example \"Support Analytics\"), without inventing any."
           },
           {
             "description": "Reports an app's status and recent logs",
             "prompt": "Is my Strongly app ticket-dashboard running? Show me its last 20 log lines.",
-            "tools_triggered": ["list_apps", "get_app_status", "get_app_logs"],
+            "tools_triggered": "list_apps, get_app_status, get_app_logs",
             "expected_behavior": "Finds the app ticket-dashboard with list_apps, reports its status from get_app_status (running), and quotes recent lines from get_app_logs."
           },
           {
             "description": "Explains why a workflow run failed",
             "prompt": "Why did the last run of my Strongly workflow ticket-digest fail?",
-            "tools_triggered": ["list_workflows", "list_workflow_executions", "get_execution_logs"],
+            "tools_triggered": "list_workflows, list_workflow_executions, get_execution_logs",
             "expected_behavior": "Finds ticket-digest with list_workflows, finds its most recent failed run with list_workflow_executions, reads that run's logs with get_execution_logs, and names the failing node and the error the logs show."
           },
           {
             "description": "Lists the models in the AI Gateway",
             "prompt": "Which AI models can I use through my Strongly AI Gateway?",
-            "tools_triggered": ["list_ai_models"],
+            "tools_triggered": "list_ai_models",
             "expected_behavior": "Calls list_ai_models and lists the account's configured models by name and provider."
           },
           {
             "description": "Builds a workflow and tests it",
             "prompt": "Create a workflow in Strongly that starts from a webhook, reads the 20 newest rows from the tickets data source and summarizes them with GPT 5.4 Nano. Test it once and leave it as a draft.",
-            "tools_triggered": ["list_data_sources", "list_ai_models", "build_workflow", "execute_workflow", "get_execution_status"],
+            "tools_triggered": "list_data_sources, list_ai_models, build_workflow, execute_workflow, get_execution_status",
             "expected_behavior": "Finds the data source tickets and the model GPT 5.4 Nano, builds a draft workflow (a webhook, the tickets read, the summary) with build_workflow, runs it once with execute_workflow, reads the run with get_execution_status and reports the summary it wrote. A first run can wait about two minutes for a machine: the answer then says the test is still running, and asking \"Is the test done?\" gives the summary. The workflow stays a draft."
           }
         ],
