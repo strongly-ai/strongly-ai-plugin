@@ -112,8 +112,15 @@ Strongly Cloud, `https://cloud.strongly.ai`, and sign you in with OAuth the
 first time a tool is used. The plugin is not listed in Cursor's or
 Antigravity's marketplace yet; until it is, and for a company install, use
 `strongly setup cursor`, `strongly setup vscode` or
-`strongly setup antigravity` below. From a clone of this repository,
-Antigravity installs it with `agy plugin install ./plugins/strongly`.
+`strongly setup antigravity` below. Antigravity also installs it from this
+repository:
+
+```bash
+agy plugin install https://github.com/strongly-ai/strongly-ai-plugin/tree/main/plugins/strongly
+```
+
+Then sign in: **Plugins > Installed > Strongly > Sign in** in Antigravity, or
+`/plugin` in its CLI.
 
 ### Install in VS Code in one click
 
