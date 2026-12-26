@@ -1,17 +1,18 @@
 # Strongly plugin
 
-Use Strongly from Claude Code, Codex, GitHub Copilot, Cursor and Antigravity.
-Strongly is a platform for apps, data, models, agents and workflows. Ask your
-assistant about it in plain language:
+Build with your assistant in Claude Code, Codex, GitHub Copilot, Cursor or
+Antigravity, then deploy and run it on Strongly, a platform for apps, data,
+models, agents and workflows. Ask in plain language:
 
-- **Projects and workspaces:** list projects and workspaces, create them, and
-  start, stop or sync them.
-- **Apps:** create and deploy apps, and read their status and logs.
-- **Workflows and agents:** build and run workflows, find out why a run failed,
-  and create and deploy agents.
-- **AI Gateway:** use the models in your AI Gateway.
-- **STAN:** hand a multi-step task to STAN, Strongly's assistant. STAN works in
-  a session you can also open in the Strongly dashboard.
+- **Your code, live:** build an app in this folder, deploy it to Strongly, read
+  its logs, fix it and deploy again.
+- **Workflows and agents:** build, test and run workflows, find out why a run
+  failed, and create and deploy agents.
+- **Projects, workspaces and data:** list and create them, start, stop or sync
+  a workspace, and use your databases and data sources.
+- **AI Gateway:** give your apps and workflows the models in your AI Gateway.
+- **STAN, when you want it:** ask Strongly's own assistant for advice, for
+  example on a failure you cannot explain.
 
 Everything runs as you, with your permissions.
 

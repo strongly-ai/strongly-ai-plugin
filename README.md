@@ -4,8 +4,9 @@ This repository is the Strongly plugin for Claude Code, OpenAI Codex, GitHub
 Copilot (VS Code), Cursor and Google Antigravity, written from one source. It
 also carries the steps for every other AI client.
 
-The plugin connects your assistant to your Strongly install's MCP server, which
-covers projects, workspaces, apps, workflows, agents, the AI Gateway and STAN.
+Build with your assistant, then deploy and run it on Strongly. The plugin
+connects your assistant to your Strongly install's MCP server, which covers
+apps, workflows, agents, projects, workspaces, data and the AI Gateway.
 You sign in with your Strongly account in the browser; there is no API key to
 create. The plugin also ships the Strongly skill and the commands
 `/strongly:setup` (start here), `/strongly:deploy`, `/strongly:logs` and

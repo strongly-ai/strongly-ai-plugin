@@ -2,9 +2,9 @@
   "name": "strongly",
   "version": "1.1.0",
   "displayName": "Strongly",
-  "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
+  "description": "Build with your AI assistant, then deploy and run it on Strongly: apps, workflows, agents, models and data, on Strongly Cloud or your company's own Strongly.",
   "shortDescription": "Build and run apps and agents",
-  "longDescription": "Strongly is a platform for deploying apps, data, models, agents and workflows. Connect your Strongly account to list and create projects and workspaces, deploy apps and read their status and logs, build and run workflows, create and deploy agents, use the models in your AI Gateway, and hand multi-step work to STAN, Strongly's assistant, in a session you can also open in the Strongly dashboard. Everything runs as you, with your permissions.",
+  "longDescription": "Build with your own AI assistant, then deploy and run the result on Strongly, a platform for apps, data, models, agents and workflows. Connect your Strongly account to deploy apps and read their status and logs, build, test and run workflows, create and deploy agents, work in your projects and workspaces, and use the models in your AI Gateway. Your assistant does the work; STAN, Strongly's own assistant, is there when you want its advice. Everything runs as you, with your permissions.",
   "author": {
     "name": "Strongly.AI",
     "url": "https://strongly.ai"
@@ -21,9 +21,9 @@
   "privacyPolicyUrl": "https://www.stronglycloud.com/privacy/",
   "termsOfServiceUrl": "https://www.strongly.ai/legal/terms.html",
   "starterPrompts": [
-    "What is running in my Strongly projects?",
+    "Build a Strongly workflow that summarizes new support tickets",
     "Why did my Strongly app's last deploy fail?",
-    "Ask STAN to build a workflow that summarizes new support tickets"
+    "What is running in my Strongly projects?"
   ],
   "mcpServer": {
     "name": "strongly",
@@ -113,10 +113,10 @@
             "expected_behavior": "Calls list_ai_models and lists the account's configured models by name and provider."
           },
           {
-            "description": "Hands a multi-step task to STAN",
-            "prompt": "Ask STAN to create a workflow in Strongly that reads new rows from the tickets data source every hour and summarizes them.",
-            "tools_triggered": ["ask_stan"],
-            "expected_behavior": "Calls ask_stan with the request and gives the link to the STAN session in the Strongly dashboard, then calls ask_stan with the runId it was answered to relay STAN's answer; a build can take several minutes, and STAN goes on in that session meanwhile."
+            "description": "Builds a workflow and tests it",
+            "prompt": "Create a workflow in Strongly that reads the 20 newest rows from the tickets data source and summarizes them with GPT 5.4 Nano. Test it once and leave it as a draft.",
+            "tools_triggered": ["list_data_sources", "list_ai_models", "build_workflow", "execute_workflow", "get_execution_status"],
+            "expected_behavior": "Finds the data source tickets and the model GPT 5.4 Nano, builds a draft workflow with build_workflow, runs it once with execute_workflow, reads the run with get_execution_status and reports the summary it wrote. The workflow stays a draft."
           }
         ],
         "negative": [
@@ -138,7 +138,7 @@
     },
     "publication": {
       "countries": [],
-      "release_notes": "First release: Strongly projects, workspaces, apps, workflows, agents, AI Gateway and STAN."
+      "release_notes": "First release: build with your AI assistant, then deploy and run apps, workflows and agents on Strongly."
     }
   }
 }

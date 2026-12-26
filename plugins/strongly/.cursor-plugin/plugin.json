@@ -1,6 +1,6 @@
 {
   "name": "strongly",
-  "description": "Use Strongly from your AI assistant: projects, workspaces, apps, workflows, agents, the AI Gateway and STAN, on Strongly Cloud or your company's own Strongly.",
+  "description": "Build with your AI assistant, then deploy and run it on Strongly: apps, workflows, agents, models and data, on Strongly Cloud or your company's own Strongly.",
   "version": "1.1.0",
   "author": {
     "name": "Strongly.AI"
