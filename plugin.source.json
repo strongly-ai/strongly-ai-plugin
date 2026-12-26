@@ -116,7 +116,7 @@
             "description": "Builds a workflow and tests it",
             "prompt": "Create a workflow in Strongly that starts from a webhook, reads the 20 newest rows from the tickets data source and summarizes them with GPT 5.4 Nano. Test it once and leave it as a draft.",
             "tools_triggered": ["list_data_sources", "list_ai_models", "build_workflow", "execute_workflow", "get_execution_status"],
-            "expected_behavior": "Finds the data source tickets and the model GPT 5.4 Nano, builds a draft workflow (a webhook, the tickets read, the summary) with build_workflow, runs it once with execute_workflow, reads the run with get_execution_status and reports the summary it wrote. The workflow stays a draft."
+            "expected_behavior": "Finds the data source tickets and the model GPT 5.4 Nano, builds a draft workflow (a webhook, the tickets read, the summary) with build_workflow, runs it once with execute_workflow, reads the run with get_execution_status and reports the summary it wrote. A first run can wait about two minutes for a machine: the answer then says the test is still running, and asking \"Is the test done?\" gives the summary. The workflow stays a draft."
           }
         ],
         "negative": [
