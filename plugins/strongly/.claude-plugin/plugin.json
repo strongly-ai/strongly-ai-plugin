@@ -11,13 +11,15 @@
   "license": "MIT",
   "keywords": [
     "strongly",
-    "deploy",
-    "workspaces",
-    "workflows",
+    "runtime",
+    "ai-apps",
     "agents",
-    "mlops",
+    "workflows",
+    "deploy",
+    "mcp",
     "ai-gateway",
-    "mcp"
+    "workspaces",
+    "mlops"
   ],
   "icon": "./assets/icon.png",
   "documentationUrl": "https://docs.strongly.ai",
