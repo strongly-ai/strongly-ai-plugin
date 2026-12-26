@@ -1,0 +1,30 @@
+{
+  "name": "strongly",
+  "displayName": "Strongly",
+  "version": "1.1.12",
+  "description": "The production runtime for AI apps, agents, and workflows. Build with your AI assistant, then deploy and run it on Strongly Cloud.",
+  "author": {
+    "name": "Strongly.AI",
+    "url": "https://strongly.ai"
+  },
+  "homepage": "https://www.strongly.ai",
+  "repository": "https://github.com/strongly-ai/strongly-ai-plugin",
+  "license": "MIT",
+  "keywords": [
+    "strongly",
+    "runtime",
+    "ai-apps",
+    "agents",
+    "workflows",
+    "deploy",
+    "mcp",
+    "ai-gateway",
+    "workspaces",
+    "mlops"
+  ],
+  "documentationUrl": "https://docs.strongly.ai",
+  "supportUrl": "https://www.strongly.ai/support.html",
+  "privacyPolicyUrl": "https://www.stronglycloud.com/privacy/",
+  "termsOfServiceUrl": "https://www.stronglycloud.com/terms/",
+  "icon": "./.claude-plugin/icon.png"
+}

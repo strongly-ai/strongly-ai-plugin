@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "strongly": {
+      "type": "http",
+      "url": "https://cloud.strongly.ai/mcp"
+    }
+  }
+}

@@ -1,11 +1,11 @@
 {
-  "name": "strongly",
+  "name": "strongly-stable",
   "owner": {
     "name": "Strongly.AI",
     "url": "https://strongly.ai"
   },
   "metadata": {
-    "description": "Strongly for AI assistants: the production runtime for AI apps, agents, and workflows."
+    "description": "Strongly for AI assistants, Stable channel (released versions only): the production runtime for AI apps, agents, and workflows."
   },
   "plugins": [
     {
