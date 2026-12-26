@@ -4,13 +4,13 @@
     "name": "Strongly.AI"
   },
   "metadata": {
-    "description": "Strongly for AI assistants: build, deploy and run apps, workflows, agents and models on Strongly."
+    "description": "Strongly for AI assistants: the production runtime for AI apps, agents, and workflows."
   },
   "plugins": [
     {
       "name": "strongly",
       "source": "plugins/strongly",
-      "description": "Build with your AI assistant, then deploy and run it on Strongly: apps, workflows, agents, models and data, on Strongly Cloud or your company's own Strongly."
+      "description": "The production runtime for AI apps, agents, and workflows. Build with your AI assistant, then deploy and run it on Strongly Cloud or your company's own Strongly."
     }
   ]
 }

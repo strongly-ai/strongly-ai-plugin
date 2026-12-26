@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "strongly",
   "version": "1.1.0",
-  "description": "Build with your AI assistant, then deploy and run it on Strongly: apps, workflows, agents, models and data, on Strongly Cloud or your company's own Strongly.",
+  "description": "The production runtime for AI apps, agents, and workflows. Build with your AI assistant, then deploy and run it on Strongly Cloud or your company's own Strongly.",
   "author": {
     "name": "Strongly.AI",
     "url": "https://strongly.ai"
@@ -24,8 +24,8 @@
     "com.openai": {
       "interface": {
         "displayName": "Strongly",
-        "shortDescription": "Build and run apps and agents",
-        "longDescription": "Build with your own AI assistant, then deploy and run the result on Strongly, a platform for apps, data, models, agents and workflows. Connect your Strongly account to deploy apps and read their status and logs, build, test and run workflows, create and deploy agents, work in your projects and workspaces, and use the models in your AI Gateway. Your assistant does the work; STAN, Strongly's own assistant, is there when you want its advice. Everything runs as you, with your permissions.",
+        "shortDescription": "AI apps, agents and workflows",
+        "longDescription": "Strongly is the production runtime for AI apps, agents, and workflows. Build with your own AI assistant, then deploy and run the result on Strongly. Connect your Strongly account to deploy apps and read their status and logs, create and deploy agents, and build, test and run workflows. Your assistant does the work; STAN, Strongly's own assistant, is there when you want its advice. Everything runs as you, with your permissions.",
         "developerName": "StronglyAI, Inc.",
         "category": "Developer Tools",
         "capabilities": [

@@ -1,8 +1,8 @@
 # Strongly plugin
 
 Build with your assistant in Claude Code, Codex, GitHub Copilot, Cursor or
-Antigravity, then deploy and run it on Strongly, a platform for apps, data,
-models, agents and workflows. Ask in plain language:
+Antigravity, then deploy and run it on Strongly, the production runtime for AI
+apps, agents, and workflows. Ask in plain language:
 
 - **Your code, live:** build an app in this folder, deploy it to Strongly, read
   its logs, fix it and deploy again.
