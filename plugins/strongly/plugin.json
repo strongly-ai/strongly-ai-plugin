@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "strongly",
-  "version": "1.1.8",
+  "version": "1.1.9",
   "description": "The production runtime for AI apps, agents, and workflows. Build with your AI assistant, then deploy and run it on Strongly Cloud or your company's own Strongly.",
   "author": {
     "name": "Strongly.AI",

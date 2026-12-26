@@ -5,4 +5,4 @@
 # scripts/sync-skill.sh and never edited by hand; CI fails when the two differ.
 # To ship a newer skill: scripts/sync-skill.sh --update, then commit both.
 repository=https://github.com/strongly-ai/strongly-ai-skill
-commit=2b8a5a73230b2e927517ee460d4b1fa8f5dabd18
+commit=9e6cc4c7fb37dcb8e3dc132b70bf12fa800d79a9
