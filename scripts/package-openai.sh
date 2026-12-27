@@ -76,6 +76,7 @@ problems=$(
   ' plugin.json
   jq -r 'if (.mcpServers | length) == 1 then empty else "mcp.json must hold exactly one server" end' mcp.json
   jq -r '.mcpServers[].url | select(. != "https://cloud.strongly.ai/mcp") | "\(.) is not the address every client uses (https://cloud.strongly.ai/mcp)"' mcp.json
+  jq -r '.mcpServers[] | select(.extensions["com.openai"].auth.resource != .url) | "mcp.json names no auth.resource (the server its sign-in is for): the portal sends none of its own, and the sign-in is refused"' mcp.json
   grep -rnE 'credit-(purchases|settings)|[Aa]uto-refill|[Bb]uy(ing)? (additional )?credits' skills | cut -c1-120 | sed 's/^/tells how credits are bought: /' || true
   for file in $(jq -r '.extensions["com.openai"].interface | .logo, .composerIcon' plugin.json | sort -u); do
     [ -f "$file" ] || echo "$file is named by plugin.json and is not in the package"

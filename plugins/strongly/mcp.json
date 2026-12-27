@@ -10,6 +10,7 @@
             "type": "oauth",
             "authorizationUrl": "https://cloud.strongly.ai/oauth/authorize",
             "tokenUrl": "https://cloud.strongly.ai/oauth/token",
+            "resource": "https://cloud.strongly.ai/mcp",
             "client": {
               "mode": "cimd"
             }

@@ -255,6 +255,7 @@ filter_for() {
             type: "oauth",
             authorizationUrl: (address + .mcpServer.oauth.authorizationPath),
             tokenUrl: (address + .mcpServer.oauth.tokenPath),
+            resource: mcp_url,
             client: { mode: .mcpServer.oauth.clientMode }
           }
         }
