@@ -1,5 +1,5 @@
 ---
-description: Debugging a failed run uses the listed workflow tools end to end, without search_tools, and names the cause from the logs.
+description: Debugging a failed run uses the listed tools end to end, get_logs for the run included, without search_tools, and names the cause from the logs.
 tags: [mcp]
 max_turns: 14
 model: claude-sonnet-5-5

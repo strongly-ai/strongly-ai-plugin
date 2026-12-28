@@ -12,7 +12,8 @@
 # Claude agent and the evals. The server and the listing are every client's: the
 # one address, /mcp (the directory locks an app's address once it exists). A
 # plugin sells no credits (5.1), so the skill's reference leaves out how credits
-# are bought.
+# are bought. ChatGPT and Codex are shown the server's listed tools without the
+# four that find and call the others, so the skill leaves out how those are used.
 #   https://developers.openai.com/plugins/build/plugins
 #   https://developers.openai.com/plugins/plugin-guidelines
 #   https://developers.openai.com/plugins/deploy/submission
@@ -40,6 +41,14 @@ awk '
   !buying
 ' "$account" >"$account.new"
 mv "$account.new" "$account"
+
+skill="$work/skills/strongly/SKILL.md"
+awk '
+  /^- \*\*/ { finding = /^- \*\*With `search_tools` listed/ }
+  /^#/ { finding = 0 }
+  !finding
+' "$skill" >"$skill.new"
+mv "$skill.new" "$skill"
 
 problems=$(
   cd "$work"
@@ -78,6 +87,7 @@ problems=$(
   jq -r '.mcpServers[].url | select(. != "https://cloud.strongly.ai/mcp") | "\(.) is not the address every client uses (https://cloud.strongly.ai/mcp)"' mcp.json
   jq -r '.mcpServers[] | select(.extensions["com.openai"].auth.resource != .url) | "mcp.json names no auth.resource (the server its sign-in is for): the portal sends none of its own, and the sign-in is refused"' mcp.json
   grep -rnE 'credit-(purchases|settings)|[Aa]uto-refill|[Bb]uy(ing)? (additional )?credits' skills | cut -c1-120 | sed 's/^/tells how credits are bought: /' || true
+  grep -nwE 'search_tools|describe_tool|call_read_tool' skills/strongly/SKILL.md plugin.json | cut -c1-120 | sed 's/^/names a tool ChatGPT and Codex are not shown: /' || true
   for file in $(jq -r '.extensions["com.openai"].interface | .logo, .composerIcon' plugin.json | sort -u); do
     [ -f "$file" ] || echo "$file is named by plugin.json and is not in the package"
   done
