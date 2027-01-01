@@ -1,7 +1,7 @@
 {
-  "name": "strongly",
+  "name": "strongly-stable",
   "interface": {
-    "displayName": "Strongly"
+    "displayName": "Strongly Stable"
   },
   "plugins": [
     {
